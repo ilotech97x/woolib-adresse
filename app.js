@@ -372,7 +372,7 @@ APP.pages.activite = async () => {
   $('#app').onclick = e => { const b = e.target.closest('[data-encore]'); if (b) recommander(b.dataset.encore, b.dataset.resto); };
 };
 
-// ---------------------------------------------------------------- administration : dans ILO Central (../control/), l'administration centrale de l'écosystème
+// ---------------------------------------------------------------- administration : dans ILO Central (central.ilo-tech.com), l'administration centrale de l'écosystème
 // les anciennes adresses #/admin/... y mènent, sur le bon module
 let mesModerations = [];
 const ADMIN_VERS = { '': '', tableau: '', food: 'partenaires?type=restaurant', woulib: 'partenaires?type=chauffeur', univers: 'applications', commissions: 'commissions',
