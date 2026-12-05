@@ -323,7 +323,7 @@ APP.pages.compte = async sous => {
       ['mentions-legales.html', ICO.document, 'Mentions légales', ''], ['conditions-livreurs.html', ICO.document, 'Conditions livreurs et chauffeurs', ''], ['conditions-commercants.html', ICO.document, 'Conditions commerçants et restaurants', '']])}
     ${groupe('Plus', [['#/compte/favoris', ICO.coeur, 'Favoris', 'Restaurants et commerces'], ['#/projets', ICO.calendrier, 'Mes projets', 'Anniversaire, mariage, séjour…'], ['#/gps', ICO.gps, 'GPS et alertes route', 'Itinéraire, guidage à la voix, accidents et routes coupées'],
       ['https://ilo-tech.com/pass/', ICO.billet, 'Événements et billets', 'Sur EventPass, même compte'], ['https://immo.ilo-tech.com/', ICO.maison, 'Logements et séjours', 'Sur Kaz An Nou, même compte'],
-      ...profil?.role === 'admin' || mesModerations.length ? [['https://ilo-tech.com/central/', ICO.bouclier, 'Administration (ILO Central)', 'Validations, modération, assistance, chiffres']] : [],
+      ...profil?.role === 'admin' || mesModerations.length ? [['https://central.ilo-tech.com/', ICO.bouclier, 'Administration (ILO Central)', 'Validations, modération, assistance, chiffres']] : [],
       ...profil?.role === 'admin' && LANC ? [['#/lancement', ICO.bientot, 'Lancement et livreurs', 'Modules ouverts, Woolib Maison, commission, relevé']] : []])}
     <div class="menu-g" style="margin-top:14px">${ligne(['#/deconnexion', ICO.sortie, 'Se déconnecter', '', 'ko'])}</div></div>`);
   $('#app').onclick = e => {   // thème clair / sombre / auto (theme-choix.js) : appliqué tout de suite, gardé sur l'appareil
@@ -377,7 +377,7 @@ APP.pages.activite = async () => {
 let mesModerations = [];
 const ADMIN_VERS = { '': '', tableau: '', food: 'partenaires?type=restaurant', woulib: 'partenaires?type=chauffeur', univers: 'applications', commissions: 'commissions',
   signalements: 'moderation', assistance: 'assistance', suppressions: 'securite' };
-APP.pages.admin = sous => { location.replace('https://ilo-tech.com/central/#/' + (ADMIN_VERS[sous || ''] ?? '')); };
+APP.pages.admin = sous => { location.replace('https://central.ilo-tech.com/#/' + (ADMIN_VERS[sous || ''] ?? '')); };
 
 // les pages des univers sont déclarées par food.js, move.js et gps.js, chargés après ce fichier
 document.addEventListener('DOMContentLoaded', demarrer);
