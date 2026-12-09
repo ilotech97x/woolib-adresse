@@ -218,7 +218,7 @@ const ONGLETS_PRO = r => [['commandes', 'Commandes', '#/pro/commandes/' + r.id],
   ['promotions', 'Promotions', '#/pro/codes/' + r.id], ['avis', 'Avis', '#/pro/avis/' + r.id], ['stats', 'Statistiques', '#/pro/stats/' + r.id], ['commissions', 'Commissions', '#/pro/commissions']];
 function enteteResto(r, actif) {
   const e = etatOuverture(r), pause = r.pause_jusqu_a && new Date(r.pause_jusqu_a) > new Date();
-  const etat = r.statut !== 'publie' ? tag(ST_RESTO[r.statut]) : `<span class="etat-pill ${e.ouvert ? 'ok' : ''}"><i aria-hidden="true"></i>${esc(e.ouvert ? 'Ouvert' + (e.ferme ? ' · ferme à ' + hFr(e.ferme) : e.h24 ? ' 24 h/24' : '') : r.ouvert ? etatTexte(r, e).split(' · ')[0] : 'Commandes coupées')}</span>`;
+  const etat = r.statut !== 'publie' ? tag(ST_RESTO[r.statut]) : `<span class="etat-pill ${e.ouvert ? 'ok' : ''}"><i aria-hidden="true"></i>${esc(e.ouvert ? 'Ouvert' + (e.ferme ? ' · ferme à ' + hFr(e.ferme) : e.h24 ? ' 24 h/24' : '') : r.ouvert ? (pause ? 'R' + e.texte.slice(1) : etatTexte(r, e).split(' · ')[0]) : 'Commandes coupées')}</span>`;
   return `<header class="pro-tete"><div class="pro-id"><span class="muted petit">Espace pro</span><b>${esc(r.nom)}</b></div>${etat}
     <div class="pro-actions">${r.statut === 'publie' && r.ouvert && 'pause_jusqu_a' in r && !(MAISON24 && estMaison(r)) ? `<button type="button" class="btn btn-s" data-pause-r="${r.id}" data-min="${pause ? 0 : 30}">${pause ? 'Je rouvre maintenant' : 'Je ferme 30 min'}</button>` : ''}
       <button type="button" class="btn btn-s" data-epuise="${r.id}">${estBoutique(r) ? 'Article épuisé' : 'Produit épuisé'}</button></div></header>

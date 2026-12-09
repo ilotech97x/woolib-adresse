@@ -158,7 +158,7 @@ const APP = {
     livreur: MOD_MOVE, covoiturage: MOD_MOVE,
     express: MOD_EXPRESS, colis: MOD_EXPRESS,
     bientot: [DF_LAN], lancement: [DF_LAN],
-    pro: [...MOD_FOOD, 'pro.js?v=6'], recherche: [...MOD_FOOD, 'recherche.js?v=3'],
+    pro: [...MOD_FOOD, 'pro.js?v=7'], recherche: [...MOD_FOOD, 'recherche.js?v=3'],
     gps: 'gps.js?v=7', telephone: 'telephone.js?v=2', projets: 'projets.js?v=4', projet: 'projets.js?v=4', assistance: 'compte.js?v=6', proche: 'proche.js?v=1'
   },   // chargés à la première ouverture (l'activité, page d'app.js, charge elle-même les trois univers)
   // bouton retour d'une page ouverte directement (lien partagé) : l'accueil de son univers
