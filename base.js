@@ -208,7 +208,7 @@ const rediriger = h => location.replace(h);
 function revenir() { if ((history.state?.rang || 1) > 1) history.back(); else aller(APP.parent ? APP.parent(location.hash) : '#/'); }
 async function rendre() {
   navJeton++;   // les lectures en cours de la page précédente ne pourront plus l'afficher
-  const brut = location.hash || '#/', h = brut.split('?')[0], parts = h.split('/').slice(1);
+  const brut = (!location.hash || location.hash === '#app') ? '#/' : location.hash, h = brut.split('?')[0], parts = h.split('/').slice(1);
   const prec = pageEnCours === null ? null : (pageEnCours || '#/').split('?')[0];
   defilements[rang] = scrollY;
   const sens = sensNavigation(prec, h);
@@ -242,6 +242,7 @@ async function afficherPage(h, parts) {
     // module chargé seulement quand on l'ouvre (GPS, projets…) : l'appli démarre plus vite
     if (!page && APP.differes?.[parts[0]]) { await chargerScript(APP.differes[parts[0]]); page = APP.pages[parts[0]]; }
     if (page) return await page(...parts.slice(1));
+    if (!parts[0] || parts[0] === 'app') { const accueil = APP.pages['']; if (accueil) return await accueil(); }
     vue('<div class="wrap vide-etat" style="margin-top:30px"><h3 role="heading" aria-level="1">Page introuvable</h3><a href="#/">Accueil</a></div>');
   } catch (e) { if (APP.pageErreur) return vue(APP.pageErreur(e)); vue(`<div class="wrap"><div class="vide-etat" style="margin-top:30px"><h3>Oups</h3><p>${esc(erreur(e))}</p><a href="#/">Accueil</a></div></div>`); }
 }
