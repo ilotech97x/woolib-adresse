@@ -4,8 +4,7 @@
 (() => {
   const DEPOT = { colis: ['recupere'], livraison: ['recuperee'], course: ['en_route', 'arrivee'] };
   const NOM = { colis: 'du colis', livraison: 'de la commande', course: 'du trajet' };
-  let dispo = null;
-  const actif = () => dispo || (dispo = q(sb.rpc('woulib_preuves_version')).then(() => true, () => false));
+  const actif = uneFois(() => q(sb.rpc('woulib_preuves_version')).then(() => true), false);
   const cacheHtml = new Map(), cacheImg = new Map(), saisie = new Map();   // clé type:id → dernier rendu, photos déjà chargées, formulaire de contestation en cours
   const cle = b => b.dataset.preuve + ':' + b.dataset.id;
   const trouver = (t, id) => document.querySelector(`.preuve-bloc[data-preuve="${t}"][data-id="${id}"]`);

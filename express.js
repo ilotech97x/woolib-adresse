@@ -45,7 +45,7 @@ APP.pages.express = async () => {
       <div class="reserver-c"><button class="btn btn-p btn-g btn-plein" id="envoyer">Envoyer le colis</button></div>
       <p class="muted petit" style="margin:0">Livreurs vérifiés. Prix selon la distance et la taille, réglé directement au livreur.</p></form>
     ${roles(0, [['#/express', 'J’envoie un colis'], ['#/chauffeur?livreur=1', 'Je livre (livreur)']])}
-    </div></div><div class="bouger-carte vue" id="zoneCarte"><div id="carte" class="carte-move" role="img" aria-label="Carte du colis"></div><p class="carte-legende" id="legendeCarte" aria-live="polite"></p></div></div></div>`);
+    </div></div><div class="bouger-carte vue" id="zoneCarte"><div id="carte" class="carte-move" role="region" aria-label="Carte du colis"></div><p class="carte-legende" id="legendeCarte" aria-live="polite"></p></div></div></div>`);
   const feu = glisserFeuille($('#feuille'), $('#feuilleT'), $('#zoneCarte'));   // panneau du bas à trois hauteurs (téléphone), comme Trajets
   const majPrix = () => {
     { const e = document.querySelectorAll('#colisEtapes li'), n = !pts.retrait || !pts.depot ? 0 : estim[taille] ? 2 : 1; e.forEach((li, i) => li.classList.toggle('on', i <= n)); }   // 03/12 : étapes simples (adresses, colis, envoi)

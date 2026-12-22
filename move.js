@@ -24,7 +24,7 @@ declarerUnivers('move', { routes: /^#\/(bouger|move|woulib|course|courses|chauff
 const ALERTES_ROUTE = { accident: ['💥', 'Accident'], bouchon: ['🚗', 'Bouchon'], travaux: ['🚧', 'Travaux'], danger: ['⚠️', 'Danger sur la route'],
   inondation: ['🌊', 'Route inondée'], eboulement: ['🪨', 'Éboulement'], route_coupee: ['⛔', 'Route coupée'] };
 // les deux côtés d'un service : celui qui demande et celui qui réalise (chauffeur, livreur)
-const roles = (actif, liens) => `<div class="seg roles" role="group" aria-label="Je suis">${liens.map(([h, t], i) => `<a href="${h}" aria-pressed="${i === actif}">${t}</a>`).join('')}</div>`;
+const roles = (actif, liens) => `<div class="seg roles" role="group" aria-label="Je suis">${liens.map(([h, t], i) => `<a href="${h}" ${i === actif ? 'aria-current="page"' : ''}>${t}</a>`).join('')}</div>`;
 // 03/12 : covoiturage et stop retirés de l'interface (aucun bénéfice possible) : il ne reste que Taxi/VTC, donc plus de sélecteur de mode.
 // lieux enregistrés : dans le compte (commun/adresses.sql) quand la base les accepte, sinon sur cet appareil comme avant
 const lieuxLocaux = () => { try { return JSON.parse(localStorage.getItem('kvAdresses')) || []; } catch (e) { return []; } };
@@ -101,7 +101,7 @@ APP.pages.bouger = async () => {
     </form>
     <div class="liste-g bouger-plus">${[...universOuvert('express', terr) ? [['#/express', ICO.colis, 'Envoyer un colis', 'Un livreur vérifié le récupère et le remet']] : [], ['#/gps', ICO.gps, 'GPS et alertes route', 'Itinéraire, guidage à la voix, accidents, routes coupées']]
       .map(([h, i, t, d]) => `<a class="menu-l" href="${h}"><span class="ico-l">${i}</span><div><b>${t}</b><small>${d}</small></div>${ICO.droite}</a>`).join('')}</div>
-    </div></div><div class="bouger-carte" id="zoneCarte"><div id="carte" class="carte-move" role="img" aria-label="Carte du trajet"></div><button type="button" class="carte-loc" aria-label="Partir de ma position">${ICO.localiser}</button><p class="carte-legende" id="legendeCarte" aria-live="polite"></p></div></div></div>`);
+    </div></div><div class="bouger-carte" id="zoneCarte"><div id="carte" class="carte-move" role="region" aria-label="Carte du trajet"></div><button type="button" class="carte-loc" aria-label="Partir de ma position">${ICO.localiser}</button><p class="carte-legende" id="legendeCarte" aria-live="polite"></p></div></div></div>`);
 
   const majTotal = () => {
     Object.keys(CATS).forEach(k => {

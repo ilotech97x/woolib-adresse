@@ -115,7 +115,7 @@ function ongletWoolib(h) {
   return '#/';
 }
 // fichiers chargés à la première ouverture (différés) : chaque univers charge d'abord ses dépendances communes (lancement, production, preuves), puis son code, dans l'ordre.
-const DF_LAN = 'lancement.js?v=3', DF_PROD = 'production.js?v=6', DF_PREU = 'preuves.js?v=1', DF_FOOD = 'food.js?v=29', DF_MOVE = 'move.js?v=28', DF_EXPRESS = 'express.js?v=18';
+const DF_LAN = 'lancement.js?v=3', DF_PROD = 'production.js?v=7', DF_PREU = 'preuves.js?v=2', DF_FOOD = 'food.js?v=29', DF_MOVE = 'move.js?v=29', DF_EXPRESS = 'express.js?v=19';
 const MOD_FOOD = [DF_LAN, DF_PROD, DF_PREU, DF_FOOD];
 const MOD_MOVE = [DF_LAN, DF_PROD, DF_PREU, DF_MOVE];
 const MOD_EXPRESS = [DF_LAN, DF_PROD, DF_PREU, DF_MOVE, DF_EXPRESS];   // Express réutilise roles() et lienGps() de Move
@@ -159,7 +159,7 @@ const APP = {
     express: MOD_EXPRESS, colis: MOD_EXPRESS,
     bientot: [DF_LAN], lancement: [DF_LAN],
     pro: [...MOD_FOOD, 'pro.js?v=7'], recherche: [...MOD_FOOD, 'recherche.js?v=3'],
-    gps: 'gps.js?v=7', telephone: 'telephone.js?v=2', projets: 'projets.js?v=4', projet: 'projets.js?v=4', assistance: 'compte.js?v=6', proche: 'proche.js?v=1'
+    gps: 'gps.js?v=7', telephone: 'telephone.js?v=2', projets: 'projets.js?v=4', projet: 'projets.js?v=4', assistance: 'compte.js?v=7', proche: 'proche.js?v=1'
   },   // chargés à la première ouverture (l'activité, page d'app.js, charge elle-même les trois univers)
   // bouton retour d'une page ouverte directement (lien partagé) : l'accueil de son univers
   parent: h => { const p = h.split('?')[0], u = universDe(p)?.[3]; return u && u !== p ? u : '#/'; },

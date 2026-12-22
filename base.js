@@ -30,9 +30,11 @@ const attente = () => vue(`<div class="wrap squelette" aria-busy="true" aria-lab
 // petite mémoire des lectures : revenir sur une page est instantané ; la base reste la référence (commande, stock… revérifiés par le serveur)
 const memoire = new Map();
 function memo(cle, f, ms = 30000) {
-  const m = memoire.get(cle); if (m && Date.now() - m.t < ms) return m.p;
-  const p = f().catch(e => { memoire.delete(cle); throw e; }); memoire.set(cle, { t: Date.now(), p }); return p;
+  const m = memoire.get(cle); if (m && Date.now() - m.t < ms) return garderLecture(m.p);
+  const p = sansJeton(f).catch(e => { memoire.delete(cle); throw e; }); memoire.set(cle, { t: Date.now(), p }); return garderLecture(p);
 }
+// lecture faite une seule fois pour toute la visite (version de la base…) ; un échec réseau rend `defaut` mais n'est pas retenu : on réessaie au prochain appel
+const uneFois = (f, defaut) => { let p = null; return () => garderLecture(p || (p = sansJeton(f).catch(() => { p = null; return defaut; }))); };
 const oublier = debut => { for (const k of [...memoire.keys()]) if (k.startsWith(debut)) memoire.delete(k); };
 function toast(m, ko = false) { const t = document.createElement('div'); t.className = 'toast' + (ko ? ' ko' : ''); t.textContent = m; t.setAttribute('role', 'status'); document.body.appendChild(t); setTimeout(() => t.remove(), ko ? 6000 : 3500); }
 function erreur(e) {
@@ -50,7 +52,12 @@ async function qBrut(p) { const { data, error } = await p; if (error) throw erro
 // qui s'arrête là et ne peut plus écraser la nouvelle (course connue jusqu'au 19/11). Le socle (profil, connexion) utilise qBrut.
 let navJeton = 0;
 const qPerimee = () => new Promise(() => {});
-async function q(p) { const j = navJeton; let r; try { r = await qBrut(p); } catch (e) { if (j !== navJeton) return qPerimee(); throw e; } return j !== navJeton ? qPerimee() : r; }
+// 21/12 : une lecture PARTAGÉE (memo, uneFois) est attendue par plusieurs pages. Lancée par une page que l'on quitte, elle ne répondait plus jamais et
+// toutes les pages suivantes restaient sur le squelette. Elle se fait donc sans jeton (sansJeton), et chaque page qui l'attend a sa propre garde (garderLecture).
+let lectureCommune = 0;
+const sansJeton = f => { lectureCommune++; try { return Promise.resolve(f()); } finally { lectureCommune--; } };
+async function garderLecture(p) { if (lectureCommune) return p; const j = navJeton; let r; try { r = await p; } catch (e) { if (j !== navJeton) return qPerimee(); throw e; } return j !== navJeton ? qPerimee() : r; }
+const q = p => garderLecture(qBrut(p));
 async function reduire(f) {
   if (!/^image\//.test(f.type)) throw new Error('Choisissez une image (JPEG, PNG ou WebP).');
   const img = await createImageBitmap(f), k = Math.min(1, 1600 / Math.max(img.width, img.height));
@@ -207,13 +214,14 @@ const chargerScript = src => Array.isArray(src)
 const rediriger = h => location.replace(h);
 function revenir() { if ((history.state?.rang || 1) > 1) history.back(); else aller(APP.parent ? APP.parent(location.hash) : '#/'); }
 async function rendre() {
-  navJeton++;   // les lectures en cours de la page précédente ne pourront plus l'afficher
+  const tour = ++navJeton;   // les lectures en cours de la page précédente ne pourront plus l'afficher
   const brut = (!location.hash || location.hash === '#app') ? '#/' : location.hash, h = brut.split('?')[0], parts = h.split('/').slice(1);
   const prec = pageEnCours === null ? null : (pageEnCours || '#/').split('?')[0];
   defilements[rang] = scrollY;
   const sens = sensNavigation(prec, h);
   pageEnCours = location.hash;
   const executer = async () => {
+    if (tour !== navJeton) return;   // déjà repartie ailleurs : ne rien afficher ni rediriger
     if (APP.quitter) APP.quitter(h);
     aRestaurer = recul ? defilements[rang] || null : null;
     nav(); barreApp(h); window.scrollTo(0, 0); document.title = APP.titre;

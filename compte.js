@@ -6,8 +6,7 @@
 
 const EMAIL_IT = 'ilotech.contact@gmail.com';
 // la base a-t-elle reçu compte.sql, signalements.sql et assistance.sql ?
-let droitsV = null;
-const droitsInstalles = () => droitsV ??= q(sb.rpc('suppression_possible')).then(() => true, () => false);
+const droitsInstalles = uneFois(() => q(sb.rpc('suppression_possible')).then(() => true), false);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SUJETS = { commande: 'Une commande', course: 'Une course', colis: 'Un colis', compte: 'Mon compte', donnees: 'Mes données personnelles', pro: 'Mon espace pro', autre: 'Autre chose' };
 const MOTIFS = [['arnaque', 'Arnaque ou prix trompeur'], ['faux', 'Fausse information ou faux profil'], ['danger', 'Danger ou conduite à risque'],

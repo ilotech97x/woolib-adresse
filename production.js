@@ -62,7 +62,7 @@ async function enregistrerCarte() {
 const retirerCarte = () => appelPaiement({ action: 'carte_retirer' });
 // sous « Payer par carte » du formulaire : la carte enregistrée, ou le moyen de l'enregistrer (l'option est grisée tant qu'il n'y en a pas)
 async function remplirCarte(el) {
-  const c = await q(sb.rpc('woulib_ma_carte')).catch(() => null), i = el.closest('label')?.querySelector('input');
+  const c = moi ? await q(sb.rpc('woulib_ma_carte')).catch(() => null) : null, i = el.closest('label')?.querySelector('input');
   if (c?.carte) el.textContent = `${(c.marque || 'Carte').replace(/^./, x => x.toUpperCase())} •••• ${c.last4}`;
   else { el.innerHTML = '<a href="#/compte/paiement">Enregistrer ma carte d’abord</a>'; if (i) { i.disabled = true; i.checked = false; i.closest('fieldset')?.querySelector('input[value="especes"]')?.click(); } }
 }
