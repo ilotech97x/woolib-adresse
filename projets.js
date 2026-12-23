@@ -2,7 +2,7 @@
    de l'écosystème (repas, transport, lieu, prestataires, invitations, excursions), avec budget et avancement. Données : projets.sql. */
 'use strict';
 // où trouver chaque type d'étape dans l'écosystème
-const OU = { food: ['🍛', 'Repas et traiteur', '#/manger'], move: ['🚗', 'Transport', '#/bouger'], express: ['📦', 'Livraison', '#/express'],
+const OU = { food: ['🍛', 'Repas et traiteur', '#/manger'], move: ['🚗', 'Transport', '#/bouger'], express: ['📦', 'Livraison', '#/express'], transport: ['🚚', 'Camion, meubles, déménagement', '#/livrer'],
   events: ['🎟️', 'Invitations QR code (EventPass)', 'https://ilo-tech.com/pass/#/orga'], experiences: ['🌴', 'Activités et excursions', 'https://ilo-tech.com/pass/#/?genre=experience'],
   living: ['🏡', 'Lieu ou logement (Kaz An Nou)', 'https://immo.ilo-tech.com/'], services: ['🔧', 'Prestataires (Kaz An Nou)', 'https://immo.ilo-tech.com/#/services'],
   rental: ['🚙', 'Location de matériel', null], autre: ['✅', 'À faire', null] };
@@ -11,7 +11,7 @@ const MODELES = {
   mariage: ['💍', 'Mariage', [['Lieu de réception', 'living'], ['Traiteur', 'food'], ['DJ et animation', 'services'], ['Photographe', 'services'], ['Tente, tables, sono', 'rental'], ['Invitations et liste des invités', 'events'], ['Navettes des invités', 'move'], ['Hébergement des invités', 'living'], ['Décoration et fleurs', 'services']]],
   soiree: ['🪩', 'Soirée', [['Lieu', 'living'], ['Billetterie ou invitations', 'events'], ['Boissons et snack', 'food'], ['DJ', 'services'], ['Sono et lumières', 'rental'], ['Retour en VTC des invités', 'move']]],
   sejour: ['🌴', 'Séjour ou vacances', [['Logement', 'living'], ['Transfert aéroport', 'move'], ['Excursions et activités', 'experiences'], ['Restaurants', 'food'], ['Location de voiture', 'rental'], ['Ménage et accueil', 'services']]],
-  demenagement: ['📦', 'Déménagement', [['Déménageurs', 'services'], ['Cartons et petits colis', 'express'], ['Ménage de fin de bail', 'services'], ['Installation internet et Wi-Fi', 'services'], ['Repas pour l’équipe', 'food']]],
+  demenagement: ['📦', 'Déménagement', [['Camion et déménageurs', 'transport'], ['Cartons et petits colis', 'express'], ['Ménage de fin de bail', 'services'], ['Installation internet et Wi-Fi', 'services'], ['Repas pour l’équipe', 'food']]],
   touristes: ['🧳', 'Accueillir des visiteurs', [['Navette aéroport', 'move'], ['Hébergement', 'living'], ['Visites et excursions', 'experiences'], ['Restaurants à faire découvrir', 'food'], ['Location de voiture', 'rental']]],
   libre: ['✨', 'Projet libre', []] };
 // « décrivez votre projet » : choix du modèle d'après les mots employés

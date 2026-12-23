@@ -3,45 +3,49 @@
 'use strict';
 const TAILLES = { enveloppe: ['✉️', 'Enveloppe', 'Documents, clés'], petit: ['📦', 'Petit', 'Tient dans un sac'], moyen: ['🗃️', 'Moyen', 'Carton jusqu’à 10 kg'], grand: ['🛋️', 'Grand', 'Jusqu’à 25 kg'] };
 const ICO_ENV = svg('M3 6h18v12H3zM3 7l9 7 9-7');
-const ETAPES_COLIS = [['recherche', '🔎', 'Recherche'], ['acceptee', '🛵', 'Vers le retrait'], ['recupere', '📦', 'En route'], ['livre', '🎉', 'Livré']];
+const ETAPES_COLIS = [['recherche', 'recherche', 'Recherche d’un livreur'], ['acceptee', 'pin', 'Le livreur va le chercher'], ['recupere', 'colis', 'En route vers le destinataire'], ['livre', 'coche', 'Remis contre le code']];
 const ST_COLIS = { recherche: ['att', 'Recherche d’un livreur'], acceptee: ['ok', 'Livreur en route'], recupere: ['ok', 'En livraison'], livre: ['gris', 'Livré'], annule: ['ko', 'Annulé'], echec: ['ko', 'Non remis'] };
 // objets refusés (NORME-APPLIS 10.4), montrés avant l'envoi ; l'expéditeur coche « aucun objet interdit » et déclare la valeur, plafonnée par la base (express.sql)
 const INTERDITS_COLIS = ['Matières dangereuses : gaz, carburant, produits inflammables ou explosifs', 'Armes et munitions', 'Stupéfiants', 'Animaux vivants', 'Argent liquide', 'Médicaments soumis à ordonnance'];
 const colisV2 = () => reglage('express', null, 'valeur_max') != null;   // la base a reçu la valeur déclarée et la déclaration (express.sql du 12/11)
 const valeurMax = terr => Number(reglage('express', terr, 'valeur_max') ?? 150);
 
-declarerUnivers('express', { routes: /^#\/(express|colis)\b/, zone: 'move', accueil: '#/express', appel: 'Envoyer un colis' });
+declarerUnivers('express', { routes: /^#\/(livrer|express|colis|transport|transporteur)\b/, zone: 'move', accueil: '#/livrer', appel: 'Envoyer un colis' });
 
 // ---------------------------------------------------------------- envoyer
 APP.pages.express = async () => {
   await chargerRegistre(); if (!modOn('colis')) return pageBientot('colis'); if (!universOuvert('express')) return universFerme('express');   // modOn : mode lancement (lancement.sql)
   let terr = terrPrefere() || profil?.territoire || 'Martinique'; if (!TERRITOIRES[terr] || terr === 'Autre pays') terr = 'Martinique';
-  const pts = { retrait: null, depot: null }; let taille = 'petit', estim = {}, L = null, carte = null, calques = null;
-  const champ = k => `<div class="pt-l ${k === 'retrait' ? 'p-dep' : 'p-arr'}"><span class="pt-m ${k === 'retrait' ? 'm-dep' : 'm-arr'}" aria-hidden="true"></span><label for="${k}"><span>${k === 'retrait' ? 'Où récupérer' : 'Où livrer'}</span>
-      <input id="${k}" placeholder="${k === 'retrait' ? 'Adresse, quartier, commerce…' : 'Adresse de la personne'}" autocomplete="off" maxlength="200" enterkeyhint="search"></label>
+  const achat = param().mode === 'achat';   // 23/12 : un achat déjà payé en magasin, livré à soi-même (même moteur que le colis)
+  let garde = null; try { garde = JSON.parse(sessionStorage.getItem('wl-colis')); sessionStorage.removeItem('wl-colis'); } catch (e) { /* stockage indisponible */ }   // saisie retrouvée après la connexion
+  const pts = { retrait: null, depot: null }; let taille = garde?.taille || 'petit', estim = {}, L = null, carte = null, calques = null;
+  const champ = k => `<div class="pt-l ${k === 'retrait' ? 'p-dep' : 'p-arr'}"><span class="pt-m ${k === 'retrait' ? 'm-dep' : 'm-arr'}" aria-hidden="true"></span><label for="${k}"><span>${k === 'retrait' ? achat ? 'Dans quel magasin' : 'Où récupérer' : 'Où livrer'}</span>
+      <input id="${k}" placeholder="${k === 'retrait' ? achat ? 'Nom du magasin, commune' : 'Adresse, quartier, commerce…' : achat ? 'Votre adresse' : 'Adresse de la personne'}" autocomplete="off" maxlength="200" enterkeyhint="search"></label>
       <button type="button" class="btn-icone" data-chercher="${k}" aria-label="Chercher ${k === 'retrait' ? 'l’adresse de retrait' : 'l’adresse de livraison'}">${ICO.recherche}</button></div>
     <div id="res-${k}" class="sugg" aria-live="polite"></div>`;
   vue(`<div class="wrap page-bouger page-colis"><h1>Colis</h1>
     <div class="bouger-g"><div class="bouger-col volet" id="feuille" data-h="mi">
     <div class="feuille-t" id="feuilleT"><button type="button" class="poignee" id="poignee" aria-label="Agrandir ou réduire le panneau"></button>
-      <h2 class="sheet-t">Envoyer un colis</h2><p class="feuille-st"><span class="pastille">${ICO.bouclier}<span>Un livreur vérifié le récupère et le livre</span></span></p></div>
+      <h2 class="sheet-t">${achat ? 'Récupérer un achat' : 'Envoyer un colis'}</h2><p class="feuille-st"><span class="pastille">${ICO.bouclier}<span>${achat ? 'Déjà payé : un livreur vérifié vous l’apporte' : 'Un livreur vérifié le récupère et le livre'}</span></span></p></div>
     <div class="feuille-corps">
     <form class="f trajet-f" id="fColis">
       <div class="trajet-c">${champ('retrait')}${champ('depot')}</div>
-      <div class="puces pt-rac"><button type="button" data-mapos="1">${ICO.localiser}Ma position</button></div>
+      <div class="puces pt-rac"><button type="button" data-mapos="1">${ICO.localiser}Ma position</button><span id="mesLieux" class="puces" style="display:contents"></span></div>
       <ol class="colis-etapes" id="colisEtapes" aria-label="Étapes"><li class="on">Adresses</li><li>Colis</li><li>Envoi</li></ol>
+      <ul class="promesse" id="promesse"><li>${ICO.carte}<span>Le prix s’affiche dès que les deux adresses sont choisies.</span></li><li>${ICO.bouclier}<span>Remise contre un code à 4 chiffres.</span></li><li>${ICO.colis}<span>Jusqu’à 25 kg. Plus gros ? <a href="#/livrer">Voir les autres transports</a></span></li></ul>
+      <fieldset class="suite" id="suiteColis" hidden disabled><p class="bloc-q">Quelle taille ?</p>
       <div class="types tailles" role="group" aria-label="Taille du colis">${Object.entries(TAILLES).map(([k, [, t, d]]) => `<button type="button" class="type" data-taille="${k}" aria-pressed="${k === taille}"><span><b><i class="t-ic t-${k}" aria-hidden="true">${k === 'enveloppe' ? ICO_ENV : ICO.colis}</i>${t}</b><div class="muted petit">${d}</div></span><span class="prix" id="tx-${k}">—</span></button>`).join('')}</div>
-      <label>Qu’est-ce que c’est ?<input name="quoi" required minlength="2" maxlength="300" placeholder="Clés, documents, petit carton…"></label>
+      <label>${achat ? 'Quel achat ? <span class="aide">(avec le nom ou le numéro de commande)</span>' : 'Qu’est-ce que c’est ?'}<input name="quoi" required minlength="2" maxlength="300" placeholder="${achat ? 'Perceuse, commande n° 4512 au nom de…' : 'Clés, documents, petit carton…'}"></label>
       ${colisV2() ? `<label>Valeur du contenu (€) <span class="aide">(0 pour des documents ; ${eur(valeurMax(terr))} au maximum)</span><input name="valeur" type="number" inputmode="decimal" required min="0" max="${valeurMax(terr)}" step="0.01" placeholder="0"></label>` : ''}
-      <div class="ligne2"><label>Nom du destinataire<input name="nom" required maxlength="80"></label><label>Son téléphone<input name="tel_dest" type="tel" required pattern="[0-9 +]{6,20}"></label></div>
+      <div class="ligne2"><label>${achat ? 'Votre nom' : 'Nom du destinataire'}<input name="nom" required maxlength="80" value="${achat ? esc([profil?.prenom, profil?.nom].filter(Boolean).join(' ')) : ''}"></label><label>${achat ? 'Téléphone à la livraison' : 'Son téléphone'}<input name="tel_dest" type="tel" required pattern="[0-9 +]{6,20}" value="${achat ? esc(contact?.telephone || '') : ''}"></label></div>
       <label>Votre téléphone<input name="tel" type="tel" required pattern="[0-9 +]{6,20}" value="${esc(contact?.telephone || '')}" autocomplete="tel"></label>
       <details class="plus-options"><summary>Qui paie, message pour le livreur</summary>
-        <label>Qui paie le livreur ?<select name="payeur"><option value="expediteur">Moi, au retrait du colis</option><option value="destinataire">Le destinataire, à la livraison</option></select></label>
+        <label>Qui paie le livreur ?<select name="payeur">${achat ? '<option value="destinataire">Moi, à la livraison</option>' : '<option value="expediteur">Moi, au retrait du colis</option><option value="destinataire">Le destinataire, à la livraison</option>'}</select></label>
         <label>Message pour le livreur<input name="note" maxlength="300" placeholder="Code du portail, étage, fragile…"></label></details>
       <div class="bandeau att interdits-c"><span aria-hidden="true">⛔</span><div><b>Objets interdits dans un colis</b><ul>${INTERDITS_COLIS.map(x => `<li>${x}</li>`).join('')}</ul>
         <small>Le livreur peut refuser un colis douteux${colisV2() ? ` ; au-delà de ${eur(valeurMax(terr))}, remettez l’objet en main propre` : ''}.</small></div></div>
       <label class="majeur-ok"><input type="checkbox" name="sans_interdit" required> <span><b>Mon colis ne contient aucun objet interdit</b><small>Vous restez responsable de son contenu.</small></span></label>
-      ${PROD_V1 ? htmlPaiement('express', terr, {}) : ''}
+      ${PROD_V1 ? htmlPaiement('express', terr, {}) : ''}</fieldset>
       <p class="muted petit" id="total" aria-live="polite" style="margin:0"></p>
       <div class="reserver-c"><button class="btn btn-p btn-g btn-plein" id="envoyer">Envoyer le colis</button></div>
       <p class="muted petit" style="margin:0">Livreurs vérifiés. Prix selon la distance et la taille, réglé directement au livreur.</p></form>
@@ -49,6 +53,7 @@ APP.pages.express = async () => {
     </div></div><div class="bouger-carte vue" id="zoneCarte"><div id="carte" class="carte-move" role="region" aria-label="Carte du colis"></div><p class="carte-legende" id="legendeCarte" aria-live="polite"></p></div></div></div>`);
   const feu = glisserFeuille($('#feuille'), $('#feuilleT'), $('#zoneCarte'));   // panneau du bas à trois hauteurs (téléphone), comme Trajets
   const majPrix = () => {
+    { const s = $('#suiteColis'), pret = !!(pts.retrait && pts.depot); if (s.hidden === pret) { s.hidden = s.disabled = !pret; $('#promesse').hidden = pret; } }   // la suite vient quand les deux adresses sont là
     { const e = document.querySelectorAll('#colisEtapes li'), n = !pts.retrait || !pts.depot ? 0 : estim[taille] ? 2 : 1; e.forEach((li, i) => li.classList.toggle('on', i <= n)); }   // 03/12 : étapes simples (adresses, colis, envoi)
     Object.keys(TAILLES).forEach(k => { $('#tx-' + k).textContent = estim[k] ? eur(estim[k].prix) : '—'; const b = document.querySelector(`[data-taille="${k}"]`); b.classList.toggle('on', k === taille); b.setAttribute('aria-pressed', k === taille); });
     $('#total').textContent = estim[taille] ? `${String(estim[taille].distance_km).replace('.', ',')} km environ` : pts.retrait && pts.depot ? 'Calcul du prix…' : 'Choisissez les deux adresses : le prix s’affiche pour chaque taille.';
@@ -56,6 +61,7 @@ APP.pages.express = async () => {
   };
   const estimer = async () => {
     estim = {}; majPrix(); if (!pts.retrait || !pts.depot) return;
+    if (!moi && !TRANSPORT) { $('#total').innerHTML = `<a href="#/connexion?retour=${encodeURIComponent(location.hash)}">Connectez-vous</a> pour voir le prix.`; return; }   // avant transport.sql, la base ne donne le prix qu'aux comptes
     await Promise.all(Object.keys(TAILLES).map(async k => { try { estim[k] = (await q(sb.rpc('estimer_colis', { terr, taille_c: k, dlat: pts.retrait.lat, dlng: pts.retrait.lng, alat: pts.depot.lat, alng: pts.depot.lng })))[0]; } catch (err) { if (k === taille) toast(erreur(err), true); } }));
     majPrix(); if ($('#total') && Object.keys(estim).length) feu.vers('haut', true);   // prix connus : le panneau monte pour montrer les tailles
   };
@@ -80,12 +86,17 @@ APP.pages.express = async () => {
     const c = ev.target.closest('[data-chercher]'), t = ev.target.closest('[data-taille]'), g = ev.target.closest('[data-mapos]');
     if (c) chercher(c.dataset.chercher);
     if (t) { taille = t.dataset.taille; majPrix(); }
+    const lx = ev.target.closest('[data-lieu]'); if (lx) return choisir(!pts.retrait && !achat ? 'retrait' : 'depot', lieux[lx.dataset.lieu]);
     if (g) { ev.preventDefault(); navigator.geolocation?.getCurrentPosition(p => choisir('retrait', { nom: 'Ma position', lat: p.coords.latitude, lng: p.coords.longitude }), () => toast('Autorisez la localisation ou écrivez l’adresse.', true), { enableHighAccuracy: true, timeout: 12000 }); }
   });
   majPrix();
+  let lieux = [];
+  if (moi) lieuxDuCompte().then(l => { lieux = (l || []).filter(x => x.lat != null && (!x.terr || x.terr === terr)).slice(0, 3); const z = $('#mesLieux'); if (z) z.innerHTML = lieux.map((x, i) => `<button type="button" data-lieu="${i}">${ICO.pin}${esc(x.titre)}</button>`).join(''); });
+  if (garde?.pts) { ['retrait', 'depot'].forEach(k => { if (garde.pts[k]) { pts[k] = garde.pts[k]; $('#' + k).value = pts[k].nom.split(',').slice(0, 3).join(','); } }); Object.entries(garde.champs || {}).forEach(([k, x]) => { const c = $('#fColis').elements[k]; if (c && x) c.value = x; }); estimer(); }
   $('#fColis').addEventListener('submit', async ev => {
-    ev.preventDefault(); if (!exigeCompte()) return;
-    if (!pts.retrait || !pts.depot) return toast('Choisissez l’adresse de retrait et de livraison (bouton 🔎).', true);
+    ev.preventDefault(); if (!pts.retrait || !pts.depot) { toast('Choisissez les deux adresses dans la liste (touchez la loupe).', true); return $(pts.retrait ? '#depot' : '#retrait').focus(); }
+    if (!moi) { try { sessionStorage.setItem('wl-colis', JSON.stringify({ taille, pts, champs: Object.fromEntries(['quoi', 'valeur', 'nom', 'tel_dest', 'tel', 'note'].map(k => [k, ev.target.elements[k]?.value || ''])) })); } catch (e) { /* stockage indisponible */ } }
+    if (!exigeCompte()) return;
     const d = Object.fromEntries(new FormData(ev.target)), b = $('#envoyer'); b.disabled = true;
     try {
       const id = await q(sb.rpc('envoyer_colis', { terr, taille_c: taille, quoi: d.quoi, retrait: $('#retrait').value.trim(), dlat: pts.retrait.lat, dlng: pts.retrait.lng, tel_retrait: d.tel.trim(),
@@ -93,7 +104,7 @@ APP.pages.express = async () => {
         ...(colisV2() ? { valeur_c: Number(d.valeur), sans_interdit: !!d.sans_interdit } : {}) }));
       let enLigne = false; if (PROD_V1) { try { enLigne = await appliquerPaiement('colis', id, d); } catch (err) { toast(erreur(err), true); } }
       if (enLigne) return;
-      toast('📦 Colis envoyé : nous prévenons les livreurs !'); aller('#/colis/' + id);
+      toast('C’est envoyé : nous prévenons les livreurs.'); aller('#/colis/' + id);
     } catch (err) { toast(erreur(err), true); b.disabled = false; }
   });
   try { L = await chargerCarte(); const c = CENTRES[terr] || CENTRES.Martinique; carte = fondCarte(L, $('#carte'), [c[0], c[1]], c[2]); calques = L.layerGroup().addTo(carte); carteLive(L, carte, terr, { roles: ['livreur'], legende: '#legendeCarte' }); setTimeout(() => { if (!carte || !$('#feuille')) return; carte.invalidateSize(); if (!pts.retrait && !pts.depot) centrerCarte(carte, [c[0], c[1]], c[2], $('#feuille')); }, 60); }
@@ -116,16 +127,16 @@ APP.pages.colis = async id => {
       glisserFeuille($('#feuilleC'), $('#feuilleCT'), $('#zoneCarteC'));
       try { L = await chargerCarte(); carte = fondCarte(L, $('#carteC'), [c.retrait_lat, c.retrait_lng], 13); calques = L.layerGroup().addTo(carte); } catch (e) { /* carte facultative */ }
     }
-    $('#infos').innerHTML = `<div class="panneau"><span class="px">Colis ${esc(c.id.slice(0, 6).toUpperCase())} · ${esc(TAILLES[c.taille][0] + ' ' + TAILLES[c.taille][1])}</span>
+    $('#infos').innerHTML = `<div class="panneau"><span class="px">Colis ${esc(c.id.slice(0, 6).toUpperCase())} · ${esc(TAILLES[c.taille][1])}</span>
       <h1 style="margin:6px 0;font-size:24px">${esc(c.description)}</h1>${tag(ST_COLIS[c.statut])}
-      ${['annule', 'echec'].includes(c.statut) ? '' : `<div class="quetes" style="margin:12px 0">${ETAPES_COLIS.map((e, i) => `<div class="quete ${i < pos || c.statut === 'livre' ? 'faite' : i === pos ? 'actuelle' : ''}"><span class="q-coche">${i <= pos ? '✓' : ''}</span><span class="q-ico">${e[1]}</span><span class="q-titre">${e[2]}</span></div>`).join('')}</div>`}
-      <p class="petit">📦 ${esc(c.retrait_txt)}<br>🏁 ${esc(c.depot_txt)} · pour <b>${esc(c.depot_nom)}</b></p>
+      ${['annule', 'echec'].includes(c.statut) ? '' : `<ol class="suivi-e">${ETAPES_COLIS.map((e, i) => `<li class="${i < pos || c.statut === 'livre' ? 'faite' : i === pos ? 'actuelle' : ''}" ${i === pos ? 'aria-current="step"' : ''}><span aria-hidden="true">${ICO[e[1]]}</span>${e[2]}</li>`).join('')}</ol>`}
+      <p class="petit"><b>De</b> ${esc(c.retrait_txt)}<br><b>À</b> ${esc(c.depot_txt)}, pour <b>${esc(c.depot_nom)}</b></p>
       <div style="font:700 22px var(--titres)">${eur(c.prix)} <span class="muted petit" style="font:600 13px var(--texte)">· ${c.distance_km} km · payé par ${c.paye_par === 'expediteur' ? 'l’expéditeur au retrait' : 'le destinataire à la livraison'}</span></div>
       ${PROD_V1 ? (c.client ? `<p class="petit" style="margin:6px 0 0">${esc(libellePaiement(c, 'à la livraison'))}</p>${boutonPayer('colis', c)}` : htmlEncaissement({ id, statut: c.statut === 'recupere' ? 'recuperee' : c.statut === 'livre' ? 'livree' : c.statut, paiement: c.paiement, paiement_statut: c.paiement_statut, a_encaisser: ['especes', 'carte_livreur'].includes(c.paiement) && c.paiement_statut === 'a_encaisser' ? c.prix : 0 }, 'colis')) : ''}
       ${c.valeur_declaree != null ? `<p class="petit muted" style="margin:4px 0 0">Valeur déclarée du contenu : ${eur(c.valeur_declaree)} · l’expéditeur a attesté qu’il ne contient aucun objet interdit.</p>` : ''}
       ${c.client && c.code && !fini ? `<div class="panneau" style="margin:12px 0;padding:12px;border-color:var(--jaune)"><span class="petit">Code à donner au destinataire (il le dit au livreur à la remise) :</span> <b class="code-remise">${esc(c.code)}</b>
         <div class="actions" style="margin-top:8px"><a class="btn btn-s btn-wa" target="_blank" rel="noopener" href="${wa(c.depot_tel, `Bonjour ${c.depot_nom}, un colis Woolib arrive pour vous (${c.description}). Code à donner au livreur : ${c.code}. Suivez-le avec l’expéditeur.`)}">Envoyer le code au destinataire</a></div></div>` : ''}
-      ${lv ? `<p><b>🛵 ${esc(lv.prenom || 'Votre livreur')}</b> · ${esc(lv.vehicule || '')}${lv.telephone && c.client ? ` · <a href="tel:${esc(lv.telephone)}">📞 Appeler</a>` : ''}</p>` : c.statut === 'recherche' ? '<p class="muted">🔎 Nous prévenons les livreurs disponibles près du point de retrait…</p>' : ''}
+      ${lv ? `<p><b>${esc(lv.prenom || 'Votre livreur')}</b> · ${esc(lv.vehicule || '')}${lv.telephone && c.client ? ` · <a href="tel:${esc(lv.telephone)}">Appeler</a>` : ''}</p>` : c.statut === 'recherche' ? '<p class="muted">Nous prévenons les livreurs disponibles près du point de retrait.</p>' : ''}
       <div class="preuve-bloc" data-preuve="colis" data-id="${id}" data-role="${c.client ? 'client' : 'livreur'}" data-statut="${c.statut}"></div>
       ${!c.client ? `<div class="actions" style="margin:10px 0">${c.statut === 'acceptee' ? `<a class="btn btn-s btn-j" href="${lienGps(c.retrait_lat, c.retrait_lng, 'Retrait du colis')}">🧭 GPS vers le retrait</a>` : c.statut === 'recupere' ? `<a class="btn btn-s btn-j" href="${lienGps(c.depot_lat, c.depot_lng, c.depot_nom)}">🧭 GPS vers le destinataire</a>` : ''}
           ${c.statut === 'acceptee' ? `<a class="btn btn-s" href="tel:${esc(c.retrait_tel)}">📞 Expéditeur</a>` : ''}${c.statut === 'recupere' ? `<a class="btn btn-s" href="tel:${esc(c.depot_tel)}">📞 Destinataire</a>` : ''}</div>

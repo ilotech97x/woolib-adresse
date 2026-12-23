@@ -113,7 +113,7 @@ function pageConnexion() {
   if (moi) return aller(APP.accueilConnecte);
   vue(`<div class="wrap"><div class="carte-f"><h1>Connexion</h1><p class="muted">${APP.texteConnexion ? esc(APP.texteConnexion) : `Un seul compte pour ${esc(APP.nom)}, EventPass et Kaz An Nou.`}</p>
     <form class="f" id="fCo"><label>Email<input type="email" name="email" required autocomplete="email"></label><label>Mot de passe<input type="password" name="mdp" required autocomplete="current-password"></label><button class="btn btn-p">Se connecter</button></form>
-    <p><button class="lien" id="oubli">Mot de passe oublié ?</button></p>${APP.sansInscription ? '' : '<p class="muted">Pas de compte ? <a href="#/inscription">Créer un compte</a></p>'}</div></div>`);
+    <p><button class="lien" id="oubli">Mot de passe oublié ?</button></p>${APP.sansInscription ? '' : `<p class="muted">Pas de compte ? <a href="#/inscription${param().retour ? '?retour=' + encodeURIComponent(param().retour) : ''}">Créer un compte</a></p>`}</div></div>`);
   $('#fCo').addEventListener('submit', async e => {
     e.preventDefault(); const d = Object.fromEntries(new FormData(e.target)), b = e.target.querySelector('button'); b.disabled = true;
     try { await qBrut(sb.auth.signInWithPassword({ email: d.email.trim(), password: d.mdp })); await chargerMoi(); toast('Bienvenue ' + (profil?.prenom || '') + ' !'); aller(decodeURIComponent(param().retour || '') || APP.accueilConnecte); }

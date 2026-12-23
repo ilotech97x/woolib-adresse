@@ -65,7 +65,7 @@
     {
       "name": "Envoyer un colis",
       "short_name": "Colis",
-      "url": "./#/express",
+      "url": "./#/livrer",
       "icons": [
         {
           "src": "img/icone-192.png",

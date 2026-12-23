@@ -14,11 +14,15 @@ const courtAdr = a => String(a || '').split(',').slice(0, 2).join(',').trim();
 const VEDETTES = ['manger', 'course'];
 function tuilesHtml(fixe) {
   const terr = territoireActif(), tous = SERVICES_WL.map(s => [s, etatService(s, terr)]).filter(([, e]) => e !== 'absent');
-  const ouverts = tous.filter(([, e]) => e === 'ouvert'), vedettes = ouverts.filter(([s]) => VEDETTES.includes(s[0])), autres = ouverts.filter(([s]) => !VEDETTES.includes(s[0])), bientot = tous.filter(([, e]) => e !== 'ouvert');
+  const ouverts = tous.filter(([, e]) => e === 'ouvert'), vedettes = ouverts.filter(([s]) => VEDETTES.includes(s[0])), livrer = ouverts.some(([s]) => s[0] === 'colis'), autres = ouverts.filter(([s]) => !VEDETTES.includes(s[0]) && s[0] !== 'colis'), bientot = tous.filter(([, e]) => e !== 'ouvert');
   const fond = k => k === 'manger' ? '<img class="ac-v-img" src="img/food/bokit.webp" alt="" width="640" height="480" decoding="async" fetchpriority="high">' : '<span class="ac-v-route" aria-hidden="true"></span>';
   let i = 0;
+  // 23/12 : « Livrer » montre d'un coup tout ce qui se transporte ; les services sur devis n'apparaissent que si transport.sql est installé
+  const rac = [['#/express', 'colis', 'Colis'], ['#/express?mode=achat', 'sac', 'Achat en magasin'], ...TRANSPORT ? [['#/transport/nouveau?type=meuble', 'canape', 'Meuble'], ['#/transport/nouveau?type=demenagement', 'camion', 'Déménager']] : []];
+  const carteLivrer = () => `<div class="ac-livrer-c"><a class="ac-livrer-h" href="#/livrer" data-tuile="colis"><span class="tp-i" aria-hidden="true">${ICO.colis}</span><span class="tp-t"><b>Livrer</b><small>${TRANSPORT ? 'D’une enveloppe à toute une maison' : 'Colis et achats, livrés près de chez vous'}</small></span>${ICO.droite}</a>
+    <div class="ac-livrer-l${rac.length < 4 ? ' trois' : ''}">${rac.map(([h, ic, t]) => `<a href="${h}">${ICO[ic]}<span>${t}</span></a>`).join('')}</div></div>`;
   return (vedettes.length ? `<div class="ac-vedettes${vedettes.length === 1 ? ' ac-seule' : ''}">${vedettes.map(([s]) => `<a class="ac-tuile ac-vedette ac-${s[0]}${fixe ? ' ac-fixe' : ''}" style="--i:${i++}" href="${s[6]}" data-tuile="${s[0]}">${fond(s[0])}
-      <span class="ac-ti" aria-hidden="true">${icoService(s[3])}</span><span class="ac-tt"><b>${s[4]}</b><small>${s[5]}</small></span><span class="ac-fl" aria-hidden="true">${ICO.droite}</span></a>`).join('')}</div>` : '')
+      <span class="ac-ti" aria-hidden="true">${icoService(s[3])}</span><span class="ac-tt"><b>${s[4]}</b><small>${s[5]}</small></span><span class="ac-fl" aria-hidden="true">${ICO.droite}</span></a>`).join('')}</div>` : '') + (livrer ? carteLivrer() : '')
     + (autres.length ? `<div class="ac-tuiles-m">${autres.map(([s]) => `<a class="ac-tuile ac-${s[0]}${fixe ? ' ac-fixe' : ''}" style="--i:${i++}" href="${s[6]}" data-tuile="${s[0]}">
       <span class="ac-ti" aria-hidden="true">${icoService(s[3])}</span><span class="ac-tt"><b>${s[4]}</b><small>${s[5]}</small></span><span class="ac-fl" aria-hidden="true">${ICO.droite}</span></a>`).join('')}</div>` : '')
     + (bientot.length ? `<div class="ac-bt"><h2>Bientôt sur Woolib</h2><div class="ac-bt-l">${bientot.map(([s, e]) => `<a class="ac-bt-p" href="${e === 'eteint' ? '#/bientot/' + s[7] : s[6]}" data-tuile="${s[0]}">${icoService(s[3])}<span>${s[4]}</span></a>`).join('')}</div></div>` : '');
@@ -104,13 +108,18 @@ APP.pages[''] = async () => {
         <span class="ac-livrer-t"><small>Livrer à</small><b>${esc(terr)}</b></span><span class="ac-bas" aria-hidden="true">${ICO.bas}</span></button>
       ${moi ? `<a class="ac-cloche" href="#/activite" aria-label="Activité : mes commandes, trajets et colis">${ICO.activite}</a><a class="ac-cloche" href="#/notifs" aria-label="${nbNotifs ? `Notifications, ${nbNotifs} nouvelle${nbNotifs > 1 ? 's' : ''}` : 'Notifications'}">${ICO.cloche}${nbNotifs ? `<span class="badge">${nbNotifs}</span>` : ''}</a>`
         : '<a class="btn btn-s btn-sec ac-connexion" href="#/connexion">Connexion</a>'}</header>
-    <p class="ac-bonjour"><b>${prenom ? 'Bonjour ' + esc(prenom) : 'Bienvenue sur Woolib'}</b><span>Que voulez-vous faire aujourd’hui ?</span></p>
+    <p class="ac-bonjour"><b>${prenom ? 'Bonjour ' + esc(prenom) : 'Bienvenue sur Woolib'}</b><span>${moi ? 'Que voulez-vous faire aujourd’hui ?' : 'Commander à manger, réserver un trajet, faire livrer : tout au même endroit.'}</span></p>
     <a class="ac-rch" href="#/recherche" aria-label="Rechercher : un plat, une boutique, un trajet">${ICO.recherche}<span>Un plat, une boutique, un trajet…</span></a>
     <div id="enCours"></div>
     <nav class="ac-tuiles" id="acTuiles" aria-label="Les services Woolib">${signature}</nav>
-    <div id="acAmis"></div><div id="acProche"></div>
+    <div class="ac-duo"><div id="acAmis"></div><div id="acProche"></div></div>
     <section class="ac-bloc" id="acUne" aria-busy="true" aria-label="À la une"><span class="sq ac-sq-t"></span><span class="sq ac-sq-une"></span></section>
     ${moi ? '<section class="ac-bloc" id="acEncore" aria-busy="true" aria-label="Commander à nouveau"><span class="sq ac-sq-t"></span><span class="sq ac-sq-l"></span></section>' : ''}
+    ${moi ? '' : `<section class="ac-bloc ac-com" aria-labelledby="acComT"><h2 id="acComT">Comment ça marche</h2><ol>
+      <li><b>Choisissez</b><span>Un plat, un trajet ou une livraison, près de chez vous.</span></li>
+      <li><b>Voyez le prix avant de valider</b><span>Le montant s’affiche avant que vous confirmiez.</span></li>
+      <li><b>Suivez jusqu’au bout</b><span>L’avancement s’affiche en direct. Les restaurants, chauffeurs et livreurs sont vérifiés avant d’être acceptés.</span></li></ol></section>`}
+    <section class="ac-pro ac-bloc" aria-labelledby="acProT"><h2 id="acProT">Travaillez avec Woolib</h2><p>Restaurant, commerce, chauffeur, livreur${TRANSPORT ? ', transporteur' : ''} : l’inscription est gratuite.</p><a class="btn btn-sec" href="#/pros">Devenir partenaire</a></section>
     <div class="ac-bloc">${blocInstallation()}</div></div>`);
   majLivrer();
   $('#app').onclick = e => {

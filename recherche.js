@@ -36,6 +36,7 @@ function comprendre(texte, terr) {
     if (universOuvert('move', terr)) ajout(`#/bouger?vers=${encodeURIComponent(commune)}`, ICO.bouger, `Aller ${aCommune(commune)}`, 'Taxi ou VTC, prix estimé', true);
     if (universOuvert('food', terr)) ajout(`#/manger?commune=${encodeURIComponent(commune)}`, ICO.manger, `Manger ${aCommune(commune)}`, 'Restaurants et commerces qui y sont ou y livrent');
   }
+  if (/\b(d[ée]m[ée]nag|meuble|canap[ée]|frigo|matelas|armoire|camion|fourgon|transporteur|palette|mat[ée]riaux|livrer)/.test(t)) ajout('#/livrer', ICO.camion, 'Livrer et transporter', 'Colis, meuble, matériel, déménagement', true);
   if (/\b(colis|paquet|enveloppe|coursier|document)/.test(t) || /^envoyer\b/.test(t)) ajout('#/express', ICO.colis, 'Envoyer un colis', 'Un livreur vérifié le récupère et le remet', true);
   // 03/12 : plus de « covoiturage » ni de « stop » dans la recherche (retirés de l’interface).
   if (/\b(taxi|taxis|vtc|chauffeur|aeroport)\b/.test(t)) ajout('#/bouger', ICO.taxi, 'Taxi ou VTC', 'Chauffeurs professionnels vérifiés, prix estimé', true);

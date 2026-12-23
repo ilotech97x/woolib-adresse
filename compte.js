@@ -174,7 +174,7 @@ async function pageConfidentialite() {
   $('#export')?.addEventListener('click', async e => {
     const b = e.currentTarget; b.disabled = true;
     try {
-      const d = await q(sb.rpc('mes_donnees')); if (AMIS) d.amis = await q(sb.rpc('amis_mes_donnees')).catch(() => null);
+      const d = await q(sb.rpc('mes_donnees')); if (TRANSPORT) d.transports = await q(sb.rpc('transport_mes_donnees')).catch(() => null); if (AMIS) d.amis = await q(sb.rpc('amis_mes_donnees')).catch(() => null);
       const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(d, null, 2)], { type: 'application/json' }));
       a.download = `mes-donnees-woulib-${new Date().toISOString().slice(0, 10)}.json`; document.body.append(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(a.href), 60000); toast('Fichier téléchargé.');

@@ -142,7 +142,7 @@ function carteLive(L, carte, terr, opt = {}) {
     if (opt.legende && $(opt.legende)) {
       const court = { livreur: 'livreur en ligne', vtc: 'VTC', taxi: 'taxi' };
       const l = roles.filter(r => LIVE[r]).map(r => `<span title="${esc(LIVE[r][1])}">${LIVE[r][0]} ${n[r] || 0} ${court[r]}${r === 'livreur' && (n[r] || 0) > 1 ? 's' : ''}</span>`);
-      $(opt.legende).innerHTML = l.join('');
+      $(opt.legende).innerHTML = roles.length === 1 && roles[0] === 'livreur' && !n.livreur ? '<span>Les livreurs sont prévenus dès votre envoi</span>' : l.join('');
       $(opt.legende).title = 'Positions approximatives, actualisées toutes les 15 secondes';
     }
   };
