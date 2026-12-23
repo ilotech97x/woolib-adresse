@@ -2,6 +2,7 @@
    APP et registre : app.js ; carte, recherche d'adresse : commun/base.js ; GPS : gps.js. */
 'use strict';
 const TAILLES = { enveloppe: ['✉️', 'Enveloppe', 'Documents, clés'], petit: ['📦', 'Petit', 'Tient dans un sac'], moyen: ['🗃️', 'Moyen', 'Carton jusqu’à 10 kg'], grand: ['🛋️', 'Grand', 'Jusqu’à 25 kg'] };
+const ICO_ENV = svg('M3 6h18v12H3zM3 7l9 7 9-7');
 const ETAPES_COLIS = [['recherche', '🔎', 'Recherche'], ['acceptee', '🛵', 'Vers le retrait'], ['recupere', '📦', 'En route'], ['livre', '🎉', 'Livré']];
 const ST_COLIS = { recherche: ['att', 'Recherche d’un livreur'], acceptee: ['ok', 'Livreur en route'], recupere: ['ok', 'En livraison'], livre: ['gris', 'Livré'], annule: ['ko', 'Annulé'], echec: ['ko', 'Non remis'] };
 // objets refusés (NORME-APPLIS 10.4), montrés avant l'envoi ; l'expéditeur coche « aucun objet interdit » et déclare la valeur, plafonnée par la base (express.sql)
@@ -23,18 +24,18 @@ APP.pages.express = async () => {
   vue(`<div class="wrap page-bouger page-colis"><h1>Colis</h1>
     <div class="bouger-g"><div class="bouger-col volet" id="feuille" data-h="mi">
     <div class="feuille-t" id="feuilleT"><button type="button" class="poignee" id="poignee" aria-label="Agrandir ou réduire le panneau"></button>
-      <h2 class="sheet-t">Envoyer un colis</h2><p class="feuille-st"><span class="pastille">📦 Un livreur vérifié le récupère et le livre</span></p></div>
+      <h2 class="sheet-t">Envoyer un colis</h2><p class="feuille-st"><span class="pastille">${ICO.bouclier}<span>Un livreur vérifié le récupère et le livre</span></span></p></div>
     <div class="feuille-corps">
     <form class="f trajet-f" id="fColis">
       <div class="trajet-c">${champ('retrait')}${champ('depot')}</div>
       <div class="puces pt-rac"><button type="button" data-mapos="1">${ICO.localiser}Ma position</button></div>
       <ol class="colis-etapes" id="colisEtapes" aria-label="Étapes"><li class="on">Adresses</li><li>Colis</li><li>Envoi</li></ol>
-      <div class="types tailles" role="group" aria-label="Taille du colis">${Object.entries(TAILLES).map(([k, [i, t, d]]) => `<button type="button" class="type" data-taille="${k}" aria-pressed="${k === taille}"><span><b>${i} ${t}</b><div class="muted petit">${d}</div></span><span class="prix" id="tx-${k}">—</span></button>`).join('')}</div>
+      <div class="types tailles" role="group" aria-label="Taille du colis">${Object.entries(TAILLES).map(([k, [, t, d]]) => `<button type="button" class="type" data-taille="${k}" aria-pressed="${k === taille}"><span><b><i class="t-ic t-${k}" aria-hidden="true">${k === 'enveloppe' ? ICO_ENV : ICO.colis}</i>${t}</b><div class="muted petit">${d}</div></span><span class="prix" id="tx-${k}">—</span></button>`).join('')}</div>
       <label>Qu’est-ce que c’est ?<input name="quoi" required minlength="2" maxlength="300" placeholder="Clés, documents, petit carton…"></label>
       ${colisV2() ? `<label>Valeur du contenu (€) <span class="aide">(0 pour des documents ; ${eur(valeurMax(terr))} au maximum)</span><input name="valeur" type="number" inputmode="decimal" required min="0" max="${valeurMax(terr)}" step="0.01" placeholder="0"></label>` : ''}
       <div class="ligne2"><label>Nom du destinataire<input name="nom" required maxlength="80"></label><label>Son téléphone<input name="tel_dest" type="tel" required pattern="[0-9 +]{6,20}"></label></div>
       <label>Votre téléphone<input name="tel" type="tel" required pattern="[0-9 +]{6,20}" value="${esc(contact?.telephone || '')}" autocomplete="tel"></label>
-      <details class="plus-options"><summary>💶 Qui paie, message pour le livreur</summary>
+      <details class="plus-options"><summary>Qui paie, message pour le livreur</summary>
         <label>Qui paie le livreur ?<select name="payeur"><option value="expediteur">Moi, au retrait du colis</option><option value="destinataire">Le destinataire, à la livraison</option></select></label>
         <label>Message pour le livreur<input name="note" maxlength="300" placeholder="Code du portail, étage, fragile…"></label></details>
       <div class="bandeau att interdits-c"><span aria-hidden="true">⛔</span><div><b>Objets interdits dans un colis</b><ul>${INTERDITS_COLIS.map(x => `<li>${x}</li>`).join('')}</ul>
@@ -44,7 +45,7 @@ APP.pages.express = async () => {
       <p class="muted petit" id="total" aria-live="polite" style="margin:0"></p>
       <div class="reserver-c"><button class="btn btn-p btn-g btn-plein" id="envoyer">Envoyer le colis</button></div>
       <p class="muted petit" style="margin:0">Livreurs vérifiés. Prix selon la distance et la taille, réglé directement au livreur.</p></form>
-    ${roles(0, [['#/express', 'J’envoie un colis'], ['#/chauffeur?livreur=1', 'Je livre (livreur)']])}
+    <div class="liste-g bouger-plus"><a class="menu-l" href="#/chauffeur?livreur=1"><span class="ico-l">${ICO.pro}</span><div><b>Vous livrez ?</b><small>Espace livreur : les colis à prendre et vos gains</small></div>${ICO.droite}</a></div>
     </div></div><div class="bouger-carte vue" id="zoneCarte"><div id="carte" class="carte-move" role="region" aria-label="Carte du colis"></div><p class="carte-legende" id="legendeCarte" aria-live="polite"></p></div></div></div>`);
   const feu = glisserFeuille($('#feuille'), $('#feuilleT'), $('#zoneCarte'));   // panneau du bas à trois hauteurs (téléphone), comme Trajets
   const majPrix = () => {
@@ -74,7 +75,6 @@ APP.pages.express = async () => {
       $('#res-' + k).onclick = ev => { const b = ev.target.closest('[data-res]'); if (b) choisir(k, l[b.dataset.res]); };
     } catch (err) { $('#res-' + k).textContent = 'Recherche indisponible, réessayez.'; }
   };
-  barreServices('colis');   // 03/12 : raccourcis entre les services ouverts
   ['retrait', 'depot'].forEach(k => { $('#' + k).addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); chercher(k); } }); $('#' + k).addEventListener('focus', () => feu.vers('mi')); });   // le clavier ouvre le panneau au moins à moitié
   $('#fColis').addEventListener('click', ev => {
     const c = ev.target.closest('[data-chercher]'), t = ev.target.closest('[data-taille]'), g = ev.target.closest('[data-mapos]');

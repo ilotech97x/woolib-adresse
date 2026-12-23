@@ -7,7 +7,10 @@ const ALERTES = { accident: ['💥', 'Accident'], bouchon: ['🚗', 'Bouchon'], 
   inondation: ['🌊', 'Route inondée'], eboulement: ['🪨', 'Éboulement'], route_coupee: ['⛔', 'Route coupée'] };
 const SENS = { left: 'à gauche', right: 'à droite', 'slight left': 'légèrement à gauche', 'slight right': 'légèrement à droite', 'sharp left': 'franchement à gauche',
   'sharp right': 'franchement à droite', straight: 'tout droit', uturn: 'demi-tour' };
-const FLECHE = { left: '⬅️', right: '➡️', 'slight left': '↖️', 'slight right': '↗️', 'sharp left': '↙️', 'sharp right': '↘️', straight: '⬆️', uturn: '↩️' };
+// 22/12 : flèches dessinées (nettes, lisibles en plein soleil) au lieu d'emoji ; l'angle vient du sens annoncé par l'itinéraire
+const FLECHE = { left: -90, right: 90, 'slight left': -40, 'slight right': 40, 'sharp left': -140, 'sharp right': 140, straight: 0 };
+const gpsIco = (d, a = 0) => `<svg viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"${a ? ` style="transform:rotate(${a}deg)"` : ''}><path d="${d}"/></svg>`;
+const G_ICO = { fleche: 'M12 21V4M5 11l7-7 7 7', arrivee: 'M6 21V4h12l-3 4 3 4H6', rond: 'M12 21v-5M12 16a5 5 0 1 1 5-5M14 9l3 2 2-3', demi: 'M17 21V9a5 5 0 0 0-10 0v9M3 14l4 4 4-4', boussole: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM15.5 8.5l-2 5-5 2 2-5z', sans: 'M12 21s7-6 7-11a7 7 0 0 0-11-5.7M5.5 8A7 7 0 0 0 5 10c0 5 7 11 7 11M4 4l16 16', alerte: 'M12 9v4M12 16.5v.01M10.3 4l-8 14a2 2 0 0 0 1.7 3h16a2 2 0 0 0 1.7-3l-8-14a2 2 0 0 0-3.4 0z' };
 let guidage = null;   // guidage en cours : position, itinéraire, étape, carte, minuteries
 
 // lien vers le GPS depuis une course ou une livraison
@@ -41,7 +44,7 @@ function consigne(st) {
     default: return m.modifier === 'uturn' ? `Faites demi-tour${sur}` : m.modifier === 'straight' ? `Continuez tout droit${sur}` : `Tournez ${s}${sur}`;
   }
 }
-const flecheDe = st => st.maneuver.type === 'arrive' ? '🏁' : /roundabout|rotary/.test(st.maneuver.type) ? '🔄' : FLECHE[st.maneuver.modifier] || '⬆️';
+const flecheDe = st => st.maneuver.type === 'arrive' ? gpsIco(G_ICO.arrivee) : /roundabout|rotary/.test(st.maneuver.type) ? gpsIco(G_ICO.rond) : st.maneuver.modifier === 'uturn' ? gpsIco(G_ICO.demi) : gpsIco(G_ICO.fleche, FLECHE[st.maneuver.modifier] || 0);
 
 function parler(t) {
   if (!guidage?.voix || !('speechSynthesis' in window)) return;
@@ -59,8 +62,9 @@ APP.pages.gps = async () => {
   arreterGuidage(); await chargerRegistre();
   const p = param(), dest = p.lat && p.lng ? { lat: Number(p.lat), lng: Number(p.lng), nom: p.nom || 'Destination' } : null;
   vue(`<div class="gps"><h1 class="sr-seul">GPS</h1><div id="gpsCarte"></div>
-    <div class="gps-haut" id="gpsHaut">${dest ? '<div class="gps-consigne"><span class="gps-fl">🧭</span><div><b>Recherche de votre position…</b><span class="petit">Autorisez la localisation</span></div></div>' : ''}</div>
+    <div class="gps-haut" id="gpsHaut">${dest ? `<div class="gps-consigne"><span class="gps-fl">${gpsIco(G_ICO.boussole)}</span><div><b>Recherche de votre position…</b><span class="petit">Autorisez la localisation</span></div></div>` : ''}</div>
     <div class="gps-alerte" id="gpsAlerte" hidden></div>
+    ${dest ? '' : barreDeplacer('gps')}
     <div class="gps-bas" id="gpsBas">${dest ? '' : `<form id="fDest" class="gps-recherche"><input name="q" placeholder="Où allez-vous ?" aria-label="Destination" autocomplete="off" required><button class="btn btn-p">Aller</button></form>
       <div id="resultats"></div><p class="petit muted" style="margin:6px 0 0">Guidage vocal et alertes des autres conducteurs. Ne manipulez pas le téléphone en conduisant.</p>`}</div></div>`);
   const L = await chargerCarte();
@@ -69,20 +73,21 @@ APP.pages.gps = async () => {
   L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(carte);
   guidage = { carte, L, dest, voix: true, suivre: true, pos: null, cap: 0, route: null, etape: 0, dits: {}, horsRoute: 0, recalcul: 0, alertes: [], prevenues: {}, calques: L.layerGroup().addTo(carte) };
   carte.on('dragstart', () => { if (guidage) { guidage.suivre = false; majBas(); } });
+  if (AMIS && moi) chargerScript(DF_AMIS).then(() => { if (guidage?.carte === carte) return AMIS_MODULE.embarquer(carte, L, $('.gps')); }).catch(() => {});   // les amis sur la carte et le bouton pour parler, pendant le guidage
   if (!dest) {
     $('#fDest').addEventListener('submit', async e => {
       e.preventDefault(); const t = e.target.q.value.trim(), bR = e.target.querySelector('button');
       if (bR.disabled) return; bR.disabled = true; bR.textContent = '…'; $('#resultats').setAttribute('aria-busy', 'true');
       try {
         const l = await geocoder(t, terrPrefere());
-        $('#resultats').innerHTML = l.length ? l.map((x, i) => `<button type="button" class="gps-res" data-i="${i}">📍 ${esc(x.nom)}</button>`).join('') : '<p class="petit">Aucun lieu trouvé.</p>';
+        $('#resultats').innerHTML = l.length ? l.map((x, i) => `<button type="button" class="gps-res" data-i="${i}">${ICO.pin}<span>${esc(x.nom)}</span></button>`).join('') : '<p class="petit">Aucun lieu trouvé.</p>';
         $('#resultats').onclick = ev => { const b = ev.target.closest('[data-i]'); if (!b) return; const x = l[b.dataset.i]; aller('#/gps?' + new URLSearchParams({ lat: x.lat, lng: x.lng, nom: x.nom.split(',')[0] })); };
       } catch (err) { toast('Recherche impossible pour le moment.', true); }
       bR.disabled = false; bR.textContent = 'Aller'; $('#resultats')?.removeAttribute('aria-busy');
     });
   }
   if (!('geolocation' in navigator)) return toast('Ce téléphone ne donne pas sa position.', true);
-  guidage.watch = navigator.geolocation.watchPosition(nouvellePosition, () => { if (guidage && !guidage.pos) $('#gpsHaut').innerHTML = '<div class="gps-consigne"><span class="gps-fl">📵</span><div><b>Position indisponible</b><span class="petit">Activez la localisation pour être guidé</span></div></div>'; },
+  guidage.watch = navigator.geolocation.watchPosition(nouvellePosition, () => { if (guidage && !guidage.pos) $('#gpsHaut').innerHTML = `<div class="gps-consigne"><span class="gps-fl">${gpsIco(G_ICO.sans)}</span><div><b>Position indisponible</b><span class="petit">Activez la localisation pour être guidé</span></div></div>`; },
     { enableHighAccuracy: true, maximumAge: 2000, timeout: 20000 });
   guidage.minuterie = setInterval(() => { if (guidage?.pos && !document.hidden) chargerAlertes(); }, 120000);
   try { guidage.verrou = await navigator.wakeLock?.request('screen'); } catch (e) { /* écran : réglage du téléphone */ }
@@ -138,7 +143,7 @@ async function calculerRoute() {
     else parler('Nouvel itinéraire');
     return guider();
   } catch (e) {
-    $('#gpsHaut').innerHTML = '<div class="gps-consigne"><span class="gps-fl">⚠️</span><div><b>Itinéraire indisponible</b><span class="petit">Nouvel essai dans quelques secondes</span></div></div>';
+    $('#gpsHaut').innerHTML = `<div class="gps-consigne"><span class="gps-fl">${gpsIco(G_ICO.alerte)}</span><div><b>Itinéraire indisponible</b><span class="petit">Nouvel essai dans quelques secondes</span></div></div>`;
   }
   majBas();
 }

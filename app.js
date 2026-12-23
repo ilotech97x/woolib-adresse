@@ -16,7 +16,7 @@ const UNIVERS = [
 const universDe = h => UNIVERS.find(([, r]) => r.test(h));
 // registre lu dans la base (statut, ouverture par territoire) ; repli si la base ne répond pas.
 // BASE_V2 : la base a reçu univers.sql, move.sql et food.sql à jour (sinon les fonctions qui en dépendent restent masquées)
-let REGISTRE = null, BASE_V2 = false, BOUTIQUES = false, PROD_V1 = false, PAY2 = false, MAISON24 = false, PROCHE = false;   // PROD_V1 : production.sql installé (paiements, conditions acceptées, espace livreur, carte live) ; PAY2 : paiement2.sql (carte réservée puis débitée à l'acceptation) ; MAISON24 : maison_h24.sql (plats maison 24 h/24)
+let REGISTRE = null, BASE_V2 = false, BOUTIQUES = false, PROD_V1 = false, PAY2 = false, MAISON24 = false, PROCHE = false, AMIS = false;   // PROD_V1 : production.sql installé (paiements, conditions acceptées, espace livreur, carte live) ; PAY2 : paiement2.sql (carte réservée puis débitée à l'acceptation) ; MAISON24 : maison_h24.sql (plats maison 24 h/24)
 // minuteries partagées entre les univers, déclarées ici pour rester accessibles avant le chargement différé de food.js et move.js (quitter() les arrête)
 let suivi = null, minuterie = null, suiviGps = null;
 // LANC : mode lancement (lancement.sql, woulib_lancement()) : { maison, restaurants, courses, commerce, colis, mobility, maison_id }.
@@ -34,14 +34,14 @@ async function chargerRegistre() {
   if (REGISTRE) return REGISTRE;
   try {
     // les trois requêtes partent ensemble (pas de chaîne au démarrage) ; la dernière dit si boutique.sql est installé
-    const [u, t, bq, pv, lanc, p2, m24, pr] = await Promise.all([q(sb.from('univers').select('*').order('ordre')), q(sb.from('univers_territoires').select('univers, territoire, actif, parametres')),
+    const [u, t, bq, pv, lanc, p2, m24, pr, am] = await Promise.all([q(sb.from('univers').select('*').order('ordre')), q(sb.from('univers_territoires').select('univers, territoire, actif, parametres')),
       q(sb.from('restaurants').select('genre').limit(1)).then(() => true, () => false), q(sb.rpc('woulib_production_version')).then(() => true, () => false),
-      q(sb.rpc('woulib_lancement')).then(r => r || null, () => null), q(sb.rpc('woulib_paiement2_version')).then(() => true, () => false), q(sb.rpc('woulib_maison_h24_version')).then(() => true, () => false), q(sb.rpc('woulib_proche_version')).then(v => Number(v) >= 1, () => false)]);
+      q(sb.rpc('woulib_lancement')).then(r => r || null, () => null), q(sb.rpc('woulib_paiement2_version')).then(() => true, () => false), q(sb.rpc('woulib_maison_h24_version')).then(() => true, () => false), q(sb.rpc('woulib_proche_version')).then(v => Number(v) >= 1, () => false), q(sb.rpc('amis_version')).then(v => Number(v) >= 1, () => false)]);
     const avant = JSON.stringify(LANC); LANC = lanc; try { localStorage.setItem('wl-lanc', JSON.stringify(lanc)); } catch (e) { /* stockage plein ou bloqué */ }
     if (avant !== JSON.stringify(lanc) && typeof nav === 'function') nav();   // la barre du bas suit le réglage
     REGISTRE = u.filter(x => x.statut !== 'masque').map(x => ({ ...x, fermes: t.filter(y => y.univers === x.code && !y.actif).map(y => y.territoire),
       reglages: Object.fromEntries(t.filter(y => y.univers === x.code && y.parametres).map(y => [y.territoire, y.parametres])) })); BASE_V2 = true;
-    BOUTIQUES = bq; PROD_V1 = pv; PAY2 = pv && p2; MAISON24 = m24; PROCHE = pr;   // PROCHE : proche.sql installé (« Pour un proche »), sinon tout reste caché
+    BOUTIQUES = bq; PROD_V1 = pv; PAY2 = pv && p2; MAISON24 = m24; PROCHE = pr; AMIS = am;   // PROCHE : proche.sql installé (« Pour un proche »), sinon tout reste caché
   } catch (e) { REGISTRE = REPLI; }
   return REGISTRE;
 }
@@ -96,27 +96,22 @@ const SERVICES_WL = [
 const icoService = k => k === 'panier' ? svg('M3 4h2.5l2 11h10.5l2-8H6.5M9 20h.01M17 20h.01') : ICO[k];
 // 'ouvert' | 'eteint' (mode lancement : « Bientôt ») | 'ferme' (pas encore sur ce territoire) | 'absent' (base pas à jour)
 const etatService = (s, terr) => (s[8] && REGISTRE && !BOUTIQUES) ? 'absent' : !s[1].some(modOn) ? 'eteint' : !universOuvert(s[2], terr) ? 'ferme' : 'ouvert';
-// barre de raccourcis collante (sous la barre du haut) des pages de service : pastilles défilantes des services OUVERTS, le service courant éclairé.
-// Un seul composant : food.js, move.js et express.js appellent barreServices(cle) après leur vue(), puis chaque fois que le service courant change ; aucun transform sur #app.
-function barreServices(actif) {
-  const terr = territoireActif(), l = SERVICES_WL.filter(s => etatService(s, terr) === 'ouvert');
-  let n = document.getElementById('svcBarre');
-  if (!l.length) return n?.remove();
-  if (!n) { const w = document.querySelector('#app .wrap'); if (!w) return; n = document.createElement('nav'); n.id = 'svcBarre'; n.className = 'svc-barre'; n.setAttribute('aria-label', 'Services Woolib'); w.prepend(n); }
-  n.innerHTML = `<div class="svc-piste">${l.map(s => `<a href="${s[6]}" class="${s[0] === actif ? 'on' : ''}" data-svc="${s[0]}" ${s[0] === actif ? 'aria-current="page"' : ''}>${icoService(s[3])}<span>${s[4]}</span></a>`).join('')}</div>`;
-  const pi = n.firstElementChild, on = n.querySelector('.on'); if (on) pi.scrollLeft = on.offsetLeft - (pi.clientWidth - on.offsetWidth) / 2;   // le service courant reste visible (sans faire défiler la page)
-}
-// onglet éclairé en bas (refonte du 02/12 : quatre onglets, les services ne sont plus des onglets mais des tuiles de l'Accueil) :
-// Accueil (et tout service ouvert depuis lui : Manger, Courses, Commerce, Colis, Trajets, fiches), Rechercher, Activité (suivis), Compte (profil, espaces pro, aide)
+// 22/12 : Manger, Se déplacer et Colis sont des onglets du bas ; la barre de raccourcis des pages de service (barreServices) les répétait, elle est retirée.
+// « Se déplacer » réunit trois choses : réserver un trajet, le GPS et les amis sur la carte. Ce sélecteur est en tête de la feuille Trajets et de la page Amis.
+const barreDeplacer = actif => { const l = [['trajet', '#/bouger', ICO.taxi, 'Trajet'], ['gps', '#/gps', ICO.gps, 'GPS'], ...AMIS ? [['amis', '#/amis', ICO.gens, 'Amis']] : []];
+  return `<nav class="seg depl" aria-label="Se déplacer">${l.map(([k, h, i, t]) => `<a href="${h}" ${k === actif ? 'aria-current="page"' : ''}>${i}<span>${t}</span></a>`).join('')}</nav>`; };
+// onglet éclairé en bas (22/12 : cinq onglets, demandés par Erwan : Accueil, Manger, Se déplacer, Colis, Compte). Les suivis éclairent leur service ;
+// la recherche est sur l'Accueil, l'activité (commandes, trajets, colis) aussi, et dans Compte.
 function ongletWoolib(h) {
   const p = h.split('?')[0];
-  if (/^#\/recherche\b/.test(p)) return '#/recherche';
-  if (/^#\/(activite|suivi|commandes)\b/.test(p)) return '#/activite';
-  if (/^#\/(compte|connexion|inscription|assistance|notifs|espace-pro|pros|pro|projets|projet|bienvenue|admin|lancement|telephone|chauffeur|livreur)\b/.test(p)) return moi ? '#/compte' : '#/connexion';
+  if (/^#\/(manger|resto|suivi|commandes)\b/.test(p)) return '#/manger';
+  if (/^#\/(bouger|move|woulib|course|courses|covoiturage|gps|amis)\b/.test(p)) return '#/bouger';
+  if (/^#\/(express|colis)\b/.test(p)) return '#/express';
+  if (/^#\/(activite|compte|connexion|inscription|assistance|notifs|espace-pro|pros|pro|projets|projet|bienvenue|admin|lancement|telephone|chauffeur|livreur|livraison)\b/.test(p)) return moi ? '#/compte' : '#/connexion';
   return '#/';
 }
 // fichiers chargés à la première ouverture (différés) : chaque univers charge d'abord ses dépendances communes (lancement, production, preuves), puis son code, dans l'ordre.
-const DF_LAN = 'lancement.js?v=3', DF_PROD = 'production.js?v=7', DF_PREU = 'preuves.js?v=2', DF_FOOD = 'food.js?v=30', DF_MOVE = 'move.js?v=30', DF_EXPRESS = 'express.js?v=20';
+const DF_LAN = 'lancement.js?v=3', DF_PROD = 'production.js?v=7', DF_PREU = 'preuves.js?v=2', DF_FOOD = 'food.js?v=31', DF_MOVE = 'move.js?v=31', DF_EXPRESS = 'express.js?v=21', DF_AMIS = 'amis.js?v=1';
 // statuts d'une boutique : ici car Food, l'espace pro ET l'espace chauffeur les affichent (22/12 : « ST_RESTO is not defined » sur #/chauffeur)
 const ST_RESTO = { brouillon: ['gris', 'Brouillon'], en_attente: ['att', 'En validation'], publie: ['ok', 'En ligne'], refuse: ['ko', 'Refusé'], pause: ['gris', 'En pause'] };
 const MOD_FOOD = [DF_LAN, DF_PROD, DF_PREU, DF_FOOD];
@@ -126,12 +121,10 @@ const MOD_TOUT = [DF_LAN, DF_PROD, DF_PREU, DF_FOOD, DF_MOVE, DF_EXPRESS];   // 
 const APP = {
   nom: 'Woolib', titre: 'Woolib — repas livrés, VTC, taxis et GPS', accueilConnecte: '#/', apresInscription: '#/bienvenue', pourTel: 'que le restaurant, le chauffeur ou le livreur puisse vous joindre',
   menu: () => [],
-  // quatre onglets (refonte du 02/12) : Accueil · Rechercher · Activité · Compte. Les services (Manger, Courses, Commerce, Colis, Course) sont les tuiles de l'Accueil (accueil.js) ;
-  // un module éteint (mode lancement) garde sa tuile, marquée « Bientôt ». Ordinateur : les mêmes liens dans la barre du haut (#nav, remplie par apresNav).
-  menuBas: () => [['#/', ICO.accueil, 'Accueil'], ['#/recherche', ICO.recherche, 'Rechercher'], ['#/activite', ICO.activite, 'Activité'], [moi ? '#/compte' : '#/connexion', ICO.compte, 'Compte']],
+  // cinq onglets (22/12) : les trois services au centre, sous le pouce. Un module éteint (mode lancement) garde son onglet : sa page dit « Bientôt ».
+  menuBas: () => [['#/', ICO.accueil, 'Accueil'], ['#/manger', ICO.manger, 'Manger'], ['#/bouger', ICO.taxi, 'Se déplacer'], ['#/express', ICO.colis, 'Colis'], [moi ? '#/compte' : '#/connexion', ICO.compte, 'Compte']],
   ongletDe: h => ongletWoolib(h),
-  // les services restent des pages « racine » (sans flèche de retour, fondu entre elles) : on en revient par l'onglet Accueil
-  racines: ['#/', '#/manger', '#/commerce', '#/express', '#/bouger'],
+  racines: ['#/commerce'],   // en plus des onglets : page sans flèche de retour
   // 03/12 : panier visible partout (hors fiche restaurant, paiement, suivi, connexion et Manger qui a déjà sa barre) : un toucher ramène au panier. Le prix n'est jamais calculé ici : seul le nombre d'articles s'affiche.
   panierPartout: () => {
     const h = location.hash || '#/'; let n = 0, id = null;
@@ -143,6 +136,7 @@ const APP = {
   },
   apresNav: () => {
     APP.panierPartout();
+    if (moi && !APP.amisRepris) { APP.amisRepris = true; let f = 0; try { f = Number(localStorage.getItem('wl-amis-partage')) || 0; } catch (e) { /* stockage indisponible */ } if (f > Date.now()) chargerScript(DF_AMIS).then(() => AMIS_MODULE.reprendre()).catch(() => {}); }   // position encore partagée avec ses amis : on reprend l'envoi
     APP.apresNav2();
     const b = $('#terrApp'); if (!b) return;
     const t = territoireActif(); b.innerHTML = `${ICO.pin}<span>${esc(t)}</span>${ICO.bas}`; b.setAttribute('aria-label', `Choisir le territoire, actuellement ${t}`);
@@ -150,8 +144,9 @@ const APP = {
   // ordinateur : barre du haut (logo, onglets, recherche, territoire, cloche) ; le même menu que la barre du bas du téléphone, qui est alors masquée par le CSS
   apresNav2: () => {
     const n = $('#nav'); if (!n) return;
-    const actif = ongletWoolib(location.hash || '#/');
-    n.innerHTML = APP.menuBas().map(([h, i, t]) => `<a href="${h}" class="${h === actif ? 'on' : ''}" ${h === actif ? 'aria-current="page"' : ''}>${i}<span>${t}</span></a>`).join('');
+    const actif = moi && /^#\/activite\b/.test(location.hash) ? '#/activite' : ongletWoolib(location.hash || '#/');
+    const l = APP.menuBas(); if (moi) l.splice(4, 0, ['#/activite', ICO.activite, 'Activité']);   // la place ne manque pas sur ordinateur
+    n.innerHTML = l.map(([h, i, t]) => `<a href="${h}" class="${h === actif ? 'on' : ''}" ${h === actif ? 'aria-current="page"' : ''}>${i}<span>${t}</span></a>`).join('');
   },
   icones: () => ICO,
   differes: {
@@ -162,7 +157,7 @@ const APP = {
     express: MOD_EXPRESS, colis: MOD_EXPRESS,
     bientot: [DF_LAN], lancement: [DF_LAN],
     pro: [...MOD_FOOD, 'pro.js?v=7'], recherche: [...MOD_FOOD, 'recherche.js?v=3'],
-    gps: 'gps.js?v=7', telephone: 'telephone.js?v=2', projets: 'projets.js?v=4', projet: 'projets.js?v=4', assistance: 'compte.js?v=7', proche: 'proche.js?v=1'
+    gps: 'gps.js?v=8', amis: DF_AMIS, telephone: 'telephone.js?v=2', projets: 'projets.js?v=4', projet: 'projets.js?v=4', assistance: 'compte.js?v=8', proche: 'proche.js?v=1'
   },   // chargés à la première ouverture (l'activité, page d'app.js, charge elle-même les trois univers)
   // bouton retour d'une page ouverte directement (lien partagé) : l'accueil de son univers
   parent: h => { const p = h.split('?')[0], u = universDe(p)?.[3]; return u && u !== p ? u : '#/'; },
@@ -172,6 +167,7 @@ const APP = {
     document.body.classList.remove('sans-defil');
     const a = document.getElementById('app'); if (a) a.oninput = a.onsubmit = a.onclick = a.onchange = null;   // réactions propres à une page
     if (h !== '#/chauffeur' && !h.startsWith('#/livraison/') && suiviGps !== null) { navigator.geolocation.clearWatch(suiviGps); suiviGps = null; }
+    if (typeof AMIS_MODULE !== 'undefined') { if (h === '#/deconnexion') AMIS_MODULE.deconnexion(); else AMIS_MODULE.quitter(h); }
     if (!h.startsWith('#/gps') && typeof arreterGuidage === 'function') arreterGuidage();
     const m = universDe(h);
     document.body.dataset.zone = m?.[2] || 'accueil';
@@ -303,6 +299,7 @@ APP.pages.compte = async sous => {
   const [mods, resto, ch] = await Promise.all([profil?.role === 'admin' ? [] : q(sb.from('moderateurs_univers').select('univers').eq('user_id', moi.id)).catch(() => []),
     memo('mon-resto:' + moi.id, () => q(sb.from('restaurants').select('id, genre').eq('owner', moi.id).limit(1))).catch(() => []),
     memo('mon-chauffeur:' + moi.id, () => q(sb.from('chauffeurs').select('id, type').eq('id', moi.id))).catch(() => [])]);
+  await chargerRegistre();   // ouverte directement, la page doit savoir si « Amis » et « Lancement » sont installés
   mesModerations = mods.map(x => x.univers);
   const ligne = ([h, i, t, d, c]) => `<a class="menu-l ${c || ''}" href="${esc(h)}"><span class="ico-l">${i}</span><div><b>${t}</b>${d ? `<small>${d}</small>` : ''}</div>${ICO.droite}</a>`;
   const groupe = (t, l) => `<section class="groupe-c" aria-label="${t}"><h2>${t}</h2><div class="menu-g">${l.map(ligne).join('')}</div></section>`;
@@ -324,7 +321,7 @@ APP.pages.compte = async sous => {
     ${groupe('Aide et sécurité', [['#/assistance', ICO.aide, 'Assistance', 'Une question, un problème, mes signalements'], [wa(WA, 'Bonjour, j’ai une question sur Woolib.'), ICO.telephone, 'Aide sur WhatsApp', '0696 48 26 78'],
       ['cgu.html', ICO.document, 'Conditions d’utilisation', ''], ['cgv.html', ICO.document, 'Conditions de vente', 'Repas, courses, colis'], ['confidentialite.html', ICO.document, 'Politique de confidentialité', ''],
       ['mentions-legales.html', ICO.document, 'Mentions légales', ''], ['conditions-livreurs.html', ICO.document, 'Conditions livreurs et chauffeurs', ''], ['conditions-commercants.html', ICO.document, 'Conditions commerçants et restaurants', '']])}
-    ${groupe('Plus', [['#/compte/favoris', ICO.coeur, 'Favoris', 'Restaurants et commerces'], ['#/projets', ICO.calendrier, 'Mes projets', 'Anniversaire, mariage, séjour…'], ['#/gps', ICO.gps, 'GPS et alertes route', 'Itinéraire, guidage à la voix, accidents et routes coupées'],
+    ${groupe('Plus', [['#/compte/favoris', ICO.coeur, 'Favoris', 'Restaurants et commerces'], ['#/projets', ICO.calendrier, 'Mes projets', 'Anniversaire, mariage, séjour…'], ['#/gps', ICO.gps, 'GPS et alertes route', 'Itinéraire, guidage à la voix, accidents et routes coupées'], ...AMIS ? [['#/amis', ICO.gens, 'Amis sur la carte', 'Voir vos proches et leur parler, comme avec un talkie-walkie']] : [],
       ['https://ilo-tech.com/pass/', ICO.billet, 'Événements et billets', 'Sur EventPass, même compte'], ['https://immo.ilo-tech.com/', ICO.maison, 'Logements et séjours', 'Sur Kaz An Nou, même compte'],
       ...profil?.role === 'admin' || mesModerations.length ? [['https://central.ilo-tech.com/', ICO.bouclier, 'Administration (ILO Central)', 'Validations, modération, assistance, chiffres']] : [],
       ...profil?.role === 'admin' && LANC ? [['#/lancement', ICO.bientot, 'Lancement et livreurs', 'Modules ouverts, Woolib Maison, commission, relevé']] : []])}

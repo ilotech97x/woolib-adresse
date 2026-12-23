@@ -255,7 +255,6 @@ const pageMarche = async marche => {
   const yRest = aRestaurer;   // retour en arrière : la position est reprise une fois la liste affichée (le squelette est plus court)
   $('#adrHaut').addEventListener('click', choisirTerritoire);
   if (marche !== 'commerce' && !veutRub) { [, v2] = await Promise.all([chargerRegistre(), food2Pret()]); if (!universOuvert('food')) return universFerme('food'); }
-  barreServices(marche === 'commerce' ? 'commerce' : rub === 'courses' ? 'courses' : 'manger');   // 03/12 : raccourcis entre les services ouverts (registre chargé)
   if (marche !== 'commerce') {   // les trois parties : seulement celles que la base sait faire (« Plats maison » = food2.sql, « Épicerie » = boutique.sql)
     const dispo = RUBS.filter(([k]) => k === 'restaurant' || (k === 'maison' ? v2 : BOUTIQUES)); const el = $('#rubs');
     if (LANC && el && ['maison', 'restaurants', 'courses'].some(m => !modOn(m))) el.innerHTML = navRubsLancement(rub === 'restaurant' ? 'restaurants' : rub);   // mode lancement : les parties fermées restent visibles, marquées « Bientôt »

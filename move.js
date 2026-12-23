@@ -37,7 +37,7 @@ const iconeLieu = t => /maison|chez/i.test(t) ? '🏠' : /travail|bureau|boulot/
 // téléphone : le panneau du bas couvre une partie de la carte ; le point visé se place au milieu de ce qui reste visible
 function centrerCarte(carte, centre, zoom, volet) {
   carte.setView(centre, zoom, { animate: false });
-  if (volet && matchMedia('(max-width:1023px)').matches) carte.panBy([0, Math.round((volet.offsetHeight - ($('.svc-barre')?.offsetHeight || 0)) / 2)], { animate: false });
+  if (volet && matchMedia('(max-width:1023px)').matches) carte.panBy([0, Math.round((volet.offsetHeight - ($('.depl')?.offsetHeight || 0)) / 2)], { animate: false });
 }
 const HAUTEURS_F = { bas: 168, mi: .4, haut: .84 };   // en pixels pour « bas », en part de la carte pour les autres (mêmes valeurs dans ui-course.css)
 function glisserFeuille(el, entete, zone, depart = 'mi') {
@@ -76,14 +76,13 @@ APP.pages.bouger = async () => {
       <input id="${k}" placeholder="${k === 'depart' ? 'Adresse, lieu, hôtel…' : 'Où allez-vous ?'}" autocomplete="off" maxlength="200" enterkeyhint="search"></label>
       <button type="button" class="btn-icone" data-chercher="${k}" aria-label="Chercher ${k === 'depart' ? 'le départ' : 'la destination'}">${ICO.recherche}</button></div>
     <div id="res-${k}" class="sugg" aria-live="polite"></div>`;
-  vue(`<div class="wrap page-bouger"><h1>Se déplacer</h1>
+  vue(`<div class="wrap page-bouger page-trajet"><h1>Se déplacer</h1>${barreDeplacer('trajet')}
     <div class="bouger-g"><div class="bouger-col volet" id="feuille" data-h="mi">
     <div class="feuille-t" id="feuilleT"><button type="button" class="poignee" id="poignee" aria-label="Agrandir ou réduire le panneau"></button>
       <h2 class="sheet-t">Où allez-vous ?</h2>
       <p class="feuille-st"><button type="button" class="pastille" id="infoGps" data-gps="1">${ICO.localiser}<span>Activer ma position</span></button><span class="pastille" id="infoChauf" aria-live="polite" hidden></span></p></div>
     <div class="feuille-corps">
     ${blocInstallation()}<div id="enCours"></div>
-    ${roles(0, [['#/bouger', 'Je cherche un trajet'], ['#/chauffeur', 'Je conduis (chauffeur)']])}
     <form class="f trajet-f" id="fRes">
       <div class="trajet-c">${champ('depart')}${champ('arrivee')}</div>
       <div class="puces pt-rac"><button type="button" data-mapos="1">${ICO.localiser}Ma position</button><button type="button" data-aero="arrivee">${ICO.avion}Aéroport</button><span class="favs" data-pour="arrivee"></span></div>
@@ -104,7 +103,7 @@ APP.pages.bouger = async () => {
         <div class="reserver-c"><button class="btn btn-p btn-g btn-plein" id="reserver">Commander</button></div>
         <p class="muted petit" style="margin:0">Prix estimé par Woolib selon la distance, réglé directement au chauffeur (péages, longue attente ou détour en plus). Chauffeurs professionnels vérifiés : carte VTC ou licence de taxi.</p></div>
     </form>
-    <div class="liste-g bouger-plus">${[...universOuvert('express', terr) ? [['#/express', ICO.colis, 'Envoyer un colis', 'Un livreur vérifié le récupère et le remet']] : [], ['#/gps', ICO.gps, 'GPS et alertes route', 'Itinéraire, guidage à la voix, accidents, routes coupées']]
+    <div class="liste-g bouger-plus">${[['#/chauffeur', ICO.pro, 'Vous êtes chauffeur ?', 'Espace chauffeur : vos courses et vos gains']]
       .map(([h, i, t, d]) => `<a class="menu-l" href="${h}"><span class="ico-l">${i}</span><div><b>${t}</b><small>${d}</small></div>${ICO.droite}</a>`).join('')}</div>
     </div></div><div class="bouger-carte" id="zoneCarte"><div id="carte" class="carte-move" role="region" aria-label="Carte du trajet"></div><button type="button" class="carte-loc" aria-label="Partir de ma position">${ICO.localiser}</button><p class="carte-legende" id="legendeCarte" aria-live="polite"></p></div></div></div>`);
 
@@ -175,7 +174,6 @@ APP.pages.bouger = async () => {
     } catch (err) { $('#res-' + k).textContent = 'Recherche indisponible, réessayez.'; }
   };
   ['depart', 'arrivee'].forEach(k => $('#' + k).addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); chercher(k); } }));
-  barreServices('course');   // 03/12 : raccourcis entre les services ouverts
   $('#fRes').addEventListener('change', ev => { if (ev.target.name === 'cat') { cat = ev.target.value; majTotal(); } });
   $('#zoneCarte').addEventListener('click', ev => { if (ev.target.closest('.carte-loc')) positionner(); });   // bouton rond posé sur la carte
   $('#feuilleT').addEventListener('click', ev => { if (ev.target.closest('[data-gps]')) positionner(); });

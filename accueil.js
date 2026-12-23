@@ -102,13 +102,13 @@ APP.pages[''] = async () => {
   vue(`<div class="wrap ac"><h1 class="sr-seul">Accueil</h1>
     <header class="ac-haut"><button type="button" class="ac-livrer" id="acLivrer" data-livrer aria-haspopup="dialog" aria-label="Livrer à, changer l’adresse ou le territoire"><span class="ac-pin" aria-hidden="true">${ICO.pin}</span>
         <span class="ac-livrer-t"><small>Livrer à</small><b>${esc(terr)}</b></span><span class="ac-bas" aria-hidden="true">${ICO.bas}</span></button>
-      ${moi ? `<a class="ac-cloche" href="#/notifs" aria-label="${nbNotifs ? `Notifications, ${nbNotifs} nouvelle${nbNotifs > 1 ? 's' : ''}` : 'Notifications'}">${ICO.cloche}${nbNotifs ? `<span class="badge">${nbNotifs}</span>` : ''}</a>`
+      ${moi ? `<a class="ac-cloche" href="#/activite" aria-label="Activité : mes commandes, trajets et colis">${ICO.activite}</a><a class="ac-cloche" href="#/notifs" aria-label="${nbNotifs ? `Notifications, ${nbNotifs} nouvelle${nbNotifs > 1 ? 's' : ''}` : 'Notifications'}">${ICO.cloche}${nbNotifs ? `<span class="badge">${nbNotifs}</span>` : ''}</a>`
         : '<a class="btn btn-s btn-sec ac-connexion" href="#/connexion">Connexion</a>'}</header>
     <p class="ac-bonjour"><b>${prenom ? 'Bonjour ' + esc(prenom) : 'Bienvenue sur Woolib'}</b><span>Que voulez-vous faire aujourd’hui ?</span></p>
     <a class="ac-rch" href="#/recherche" aria-label="Rechercher : un plat, une boutique, un trajet">${ICO.recherche}<span>Un plat, une boutique, un trajet…</span></a>
     <div id="enCours"></div>
     <nav class="ac-tuiles" id="acTuiles" aria-label="Les services Woolib">${signature}</nav>
-    <div id="acProche"></div>
+    <div id="acAmis"></div><div id="acProche"></div>
     <section class="ac-bloc" id="acUne" aria-busy="true" aria-label="À la une"><span class="sq ac-sq-t"></span><span class="sq ac-sq-une"></span></section>
     ${moi ? '<section class="ac-bloc" id="acEncore" aria-busy="true" aria-label="Commander à nouveau"><span class="sq ac-sq-t"></span><span class="sq ac-sq-l"></span></section>' : ''}
     <div class="ac-bloc">${blocInstallation()}</div></div>`);
@@ -124,6 +124,8 @@ APP.pages[''] = async () => {
   dep.catch(() => { $('#acUne')?.remove(); $('#acEncore')?.remove(); });
   chargerRegistre().then(() => {
     const z = $('#acTuiles'); if (z && tuilesHtml(false) !== signature) z.innerHTML = tuilesHtml(true);
+    // 22/12 : « Amis » (cachée tant que amis.sql n'est pas installé)
+    const az = $('#acAmis'); if (az && AMIS) az.innerHTML = `<a class="ac-proche ac-amis" href="#/amis"><span class="ac-proche-i" aria-hidden="true">${ICO.gens}</span><span class="ac-proche-t"><b>Vos amis sur la carte</b><small>Voyez où ils sont et parlez-leur comme avec un talkie-walkie.</small></span><span class="ac-proche-f" aria-hidden="true">${ICO.droite}</span></a>`;
     // 04/12 : carte discrète « Pour un proche » (cachée tant que proche.sql n'est pas installé, et si Manger est fermé)
     const pz = $('#acProche'); if (pz && PROCHE && (m => m && etatService(m, 'Martinique') === 'ouvert')(SERVICES_WL.find(s => s[0] === 'manger'))) pz.innerHTML = `<a class="ac-proche" href="#/manger" data-proche><span class="ac-proche-i" aria-hidden="true">${ICO.cadeau}</span><span class="ac-proche-t"><b>Faire livrer un proche en Martinique</b><small>Vous commandez et payez d’où vous êtes, la personne est livrée chez elle.</small></span><span class="ac-proche-f" aria-hidden="true">${ICO.droite}</span></a>`;
   }).catch(() => {});
