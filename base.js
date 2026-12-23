@@ -207,12 +207,32 @@ function titreBarre() {
   }
 }
 // charge un script (ou une liste, dans l'ordre) à la demande ; saute ceux déjà présents dans la page
-const chargerScript = src => Array.isArray(src)
-  ? src.reduce((p, s) => p.then(() => chargerScript(s)), Promise.resolve())
-  : new Promise((ok, ko) => { if (document.querySelector(`script[src="${src}"]`)) return ok(); const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = ko; document.head.appendChild(s); });
+// 22/12 : une liste se télécharge d'un coup et s'exécute dans l'ordre (avant : un aller-retour par fichier) ; deux demandes du même fichier attendent la même fin ; un échec peut être retenté
+const scriptsCharges = new Map();
+function chargerScript(src) {
+  if (Array.isArray(src)) return Promise.all(src.map(chargerScript));
+  if (scriptsCharges.has(src)) return scriptsCharges.get(src);
+  const p = document.querySelector(`script[src="${src}"]`) ? Promise.resolve() : new Promise((ok, ko) => {
+    const s = document.createElement('script'); s.src = src; s.async = false; s.onload = () => ok();
+    s.onerror = () => { scriptsCharges.delete(src); s.remove(); ko(new Error('Connexion interrompue : vérifiez le réseau, puis réessayez.')); };
+    document.head.appendChild(s);
+  });
+  scriptsCharges.set(src, p); return p;
+}
 // ancienne adresse remplacée par une autre : sans laisser d'étape dans l'historique (le retour ne ramène pas ici)
 const rediriger = h => location.replace(h);
 function revenir() { if ((history.state?.rang || 1) > 1) history.back(); else aller(APP.parent ? APP.parent(location.hash) : '#/'); }
+// au retour, la page retrouve sa place et la garde pendant que ses derniers blocs arrivent (« commande en cours », « à la une »…) ; au premier geste, on ne touche plus à rien
+function garderPlace(y, tour) {
+  window.scrollTo(0, y);
+  const z = document.getElementById('app'); if (!z || !('ResizeObserver' in window)) return;
+  const gestes = ['wheel', 'touchstart', 'pointerdown', 'keydown'];
+  const ro = new ResizeObserver(() => { if (tour !== navJeton) return finir(); if (Math.abs(scrollY - y) > 1) window.scrollTo(0, y); });
+  const finir = () => { ro.disconnect(); clearTimeout(t); gestes.forEach(g => window.removeEventListener(g, finir, true)); };
+  const t = setTimeout(finir, 2500);
+  gestes.forEach(g => window.addEventListener(g, finir, { capture: true, passive: true }));
+  ro.observe(z);
+}
 async function rendre() {
   const tour = ++navJeton;   // les lectures en cours de la page précédente ne pourront plus l'afficher
   const brut = (!location.hash || location.hash === '#app') ? '#/' : location.hash, h = brut.split('?')[0], parts = h.split('/').slice(1);
@@ -226,7 +246,7 @@ async function rendre() {
     aRestaurer = recul ? defilements[rang] || null : null;
     nav(); barreApp(h); window.scrollTo(0, 0); document.title = APP.titre;
     await afficherPage(h, parts);
-    if (aRestaurer) window.scrollTo(0, aRestaurer);
+    if (aRestaurer) garderPlace(aRestaurer, tour);
     aRestaurer = null; titreBarre();
   };
   const anime = prec !== null && sens !== 'meme' && document.startViewTransition && !document.hidden && !matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -239,20 +259,21 @@ async function rendre() {
   t.ready.catch(() => {}); t.updateCallbackDone.catch(() => {}); t.finished.then(fin, fin);
 }
 async function afficherPage(h, parts) {
+  const tour = navJeton, partie = () => tour !== navJeton;   // page quittée pendant son chargement : elle n'affiche plus rien, pas même son erreur (22/12)
   try {
     if (!PRET) return vue('<div class="wrap vide-etat" style="margin-top:30px"><h3>Ouverture très bientôt</h3></div>');
     if (parts[0] === 'connexion') return pageConnexion();
     if (parts[0] === 'inscription') return pageInscription();
     if (parts[0] === 'notifs') return await pageNotifs();
     if (parts[0] === 'deconnexion') { await sb.auth.signOut(); await chargerMoi(); toast('À bientôt !'); return aller('#/'); }
-    if (APP.garde) { const v = await APP.garde(parts); if (v) return rediriger(v); }   // l'appli peut détourner une page (ex. Woolib : numéro à vérifier)
+    if (APP.garde) { const v = await APP.garde(parts); if (partie()) return; if (v) return rediriger(v); }   // l'appli peut détourner une page (ex. Woolib : numéro à vérifier)
     let page = APP.pages[parts[0] || ''];
     // module chargé seulement quand on l'ouvre (GPS, projets…) : l'appli démarre plus vite
-    if (!page && APP.differes?.[parts[0]]) { await chargerScript(APP.differes[parts[0]]); page = APP.pages[parts[0]]; }
+    if (!page && APP.differes?.[parts[0]]) { if (document.querySelector('#app>.demarrage')) attente(); await chargerScript(APP.differes[parts[0]]); if (partie()) return; page = APP.pages[parts[0]]; }
     if (page) return await page(...parts.slice(1));
     if (!parts[0] || parts[0] === 'app') { const accueil = APP.pages['']; if (accueil) return await accueil(); }
     vue('<div class="wrap vide-etat" style="margin-top:30px"><h3 role="heading" aria-level="1">Page introuvable</h3><a href="#/">Accueil</a></div>');
-  } catch (e) { if (APP.pageErreur) return vue(APP.pageErreur(e)); vue(`<div class="wrap"><div class="vide-etat" style="margin-top:30px"><h3>Oups</h3><p>${esc(erreur(e))}</p><a href="#/">Accueil</a></div></div>`); }
+  } catch (e) { if (partie()) return; if (APP.pageErreur) return vue(APP.pageErreur(e)); vue(`<div class="wrap"><div class="vide-etat" style="margin-top:30px"><h3>Oups</h3><p>${esc(erreur(e))}</p><a href="#/">Accueil</a></div></div>`); }
 }
 function demarrer() {
   if ('scrollRestoration' in history) history.scrollRestoration = 'manual';

@@ -70,6 +70,7 @@ const ICO = Object.fromEntries(Object.entries({
   donnees: 'M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3zM4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3', aide: 'M4 5h16v11H8l-4 4z',
   pro: 'M4 8h16v12H4zM9 8V5h6v3', gens: 'M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 20a6 6 0 0 1 12 0M16 5a3 3 0 0 1 0 6M21 20a6 6 0 0 0-4-5.6', taxi: 'M5 17h14v-5l-2-5H7l-2 5zM5 17v2M19 17v2M5 12h14',
   gps: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM15.5 8.5l-2 5-5 2 2-5z', calendrier: 'M4 5h16v16H4zM4 10h16M9 3v4M15 3v4', billet: 'M4 6h16v4a2 2 0 0 0 0 4v4H4v-4a2 2 0 0 0 0-4zM14 6v12',
+  cadeau: 'M4 11h16v10H4zM3 7h18v4H3zM12 7v14M12 7c-1.5-4-6-4.500-6-2s3.500 2 6 2c2.500 0 6 .500 6-2s-4.500-2-6 2',
   maison: 'M3 10.5 12 3l9 7.5M5 9v12h14V9M10 21v-6h4v6', drapeau: 'M5 21V4h11l-2 4 2 4H5', etoile: 'M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z',
   coche: 'M5 12l4 4 10-10', document: 'M6 3h9l4 4v14H6zM14 3v5h5', sortie: 'M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10', telephone: 'M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z',
   localiser: 'M12 2v3M12 19v3M2 12h3M19 12h3M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8z', avion: 'M3 13l7-2 4-7h2l-1 7 6 2v2l-6-1-2 5h-2l1-5-7 1z', poubelle: 'M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14',
@@ -115,7 +116,9 @@ function ongletWoolib(h) {
   return '#/';
 }
 // fichiers chargés à la première ouverture (différés) : chaque univers charge d'abord ses dépendances communes (lancement, production, preuves), puis son code, dans l'ordre.
-const DF_LAN = 'lancement.js?v=3', DF_PROD = 'production.js?v=7', DF_PREU = 'preuves.js?v=2', DF_FOOD = 'food.js?v=29', DF_MOVE = 'move.js?v=29', DF_EXPRESS = 'express.js?v=19';
+const DF_LAN = 'lancement.js?v=3', DF_PROD = 'production.js?v=7', DF_PREU = 'preuves.js?v=2', DF_FOOD = 'food.js?v=30', DF_MOVE = 'move.js?v=30', DF_EXPRESS = 'express.js?v=20';
+// statuts d'une boutique : ici car Food, l'espace pro ET l'espace chauffeur les affichent (22/12 : « ST_RESTO is not defined » sur #/chauffeur)
+const ST_RESTO = { brouillon: ['gris', 'Brouillon'], en_attente: ['att', 'En validation'], publie: ['ok', 'En ligne'], refuse: ['ko', 'Refusé'], pause: ['gris', 'En pause'] };
 const MOD_FOOD = [DF_LAN, DF_PROD, DF_PREU, DF_FOOD];
 const MOD_MOVE = [DF_LAN, DF_PROD, DF_PREU, DF_MOVE];
 const MOD_EXPRESS = [DF_LAN, DF_PROD, DF_PREU, DF_MOVE, DF_EXPRESS];   // Express réutilise roles() et lienGps() de Move
@@ -296,7 +299,7 @@ const chargerCompte = () => chargerScript(APP.differes.assistance);
 const emailMasque = e => String(e || '').replace(/^(.)[^@]*(@.*)$/, '$1•••$2');
 APP.pages.compte = async sous => {
   if (!exigeCompte()) return;
-  if (sous) { await chargerCompte(); return APP.sousCompte(sous); }
+  if (sous) { await chargerCompte(); await chargerScript({ favoris: MOD_FOOD, paiement: [DF_PROD] }[sous] || []); return APP.sousCompte(sous); }   // favoris : cartes de Food ; paiement : carte bancaire de production.js
   const [mods, resto, ch] = await Promise.all([profil?.role === 'admin' ? [] : q(sb.from('moderateurs_univers').select('univers').eq('user_id', moi.id)).catch(() => []),
     memo('mon-resto:' + moi.id, () => q(sb.from('restaurants').select('id, genre').eq('owner', moi.id).limit(1))).catch(() => []),
     memo('mon-chauffeur:' + moi.id, () => q(sb.from('chauffeurs').select('id, type').eq('id', moi.id))).catch(() => [])]);

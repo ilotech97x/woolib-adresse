@@ -207,7 +207,7 @@ body[data-racine=non] .cloche-app:not([hidden]){margin-left:auto}
 .cloche-app svg{width:22px;height:22px}.cloche-app .badge{position:absolute;top:4px;right:2px;margin:0}
 .nav{display:none}
 @media (max-width:1023px){body[data-racine=non] .haut .logo{display:none}}
-.bas{position:fixed;left:0;right:0;bottom:0;z-index:50;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;padding:8px 6px calc(10px + env(safe-area-inset-bottom));background:var(--surface);border-top:1px solid var(--ligne)}
+.bas{position:fixed;left:0;right:0;bottom:0;z-index:50;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:2px;padding:8px 6px calc(10px + env(safe-area-inset-bottom));background:var(--surface);border-top:1px solid var(--ligne)}
 .bas a{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:0;min-height:52px;border-radius:12px;color:var(--texte-2);font:600 12px/1.1 var(--police);text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .bas a span{display:grid;place-items:center;height:24px}.bas a span svg{width:24px;height:24px}
 .bas a.on{color:var(--action-survol);font-weight:800;background:var(--action-doux)}
@@ -1269,7 +1269,7 @@ h1,h2,h3,.wrap h1,.wrap h2{letter-spacing:-.02em}
 .ac-v-img{position:absolute;inset:0;z-index:-2;width:100%;height:100%;object-fit:cover;transition:transform .6s var(--courbe)}
 .ac-vedette:hover .ac-v-img{transform:scale(1.05)}
 .ac-v-route{position:absolute;inset:0;z-index:-2;background:radial-gradient(120% 90% at 85% 8%,#7a5bf0 0%,transparent 55%),linear-gradient(160deg,#4C2DB3,#1d1050)}
-.ac-v-route::before{content:"";position:absolute;left:-10%;right:-10%;bottom:34%;height:5px;border-radius:9px;background:repeating-linear-gradient(90deg,rgba(255,255,255,.55) 0 22px,transparent 22px 40px);transform:rotate(-8deg)}
+.ac-v-route::before{content:"";position:absolute;left:-10%;right:-10%;bottom:52%;height:5px;border-radius:9px;background:repeating-linear-gradient(90deg,rgba(255,255,255,.55) 0 22px,transparent 22px 40px);transform:rotate(-8deg)}
 .ac-v-route::after{content:"";position:absolute;right:-18px;top:-18px;width:120px;height:120px;border-radius:50%;background:rgba(255,255,255,.1)}
 .ac-vedette .ac-ti{width:50px;height:50px;background:rgba(255,255,255,.2);color:#fff;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
 .ac-vedette .ac-tt b{font-size:var(--t-xl);color:#fff}.ac-vedette .ac-tt small{color:rgba(255,255,255,.92);font-size:14px}
@@ -1297,7 +1297,8 @@ h1,h2,h3,.wrap h1,.wrap h2{letter-spacing:-.02em}
 
 /* ---- 03/12 : ergonomie (REVUE-UX.md) : tuile orpheline pleine largeur, cartes d'Activité à accent de statut, carte Fermé, panier partout, Colis en étapes, Manger sans bannière d'installation ---- */
 .ac-tuiles-m>.ac-tuile:last-child:nth-child(odd){grid-column:1/-1;min-height:104px;flex-direction:row;align-items:center;justify-content:flex-start;gap:14px}
-@media (min-width:600px){.ac-tuiles-m>.ac-tuile:last-child:nth-child(odd){grid-column:auto;min-height:128px;flex-direction:column;align-items:stretch;justify-content:space-between}}
+@media (min-width:600px){.ac-tuiles-m>.ac-tuile:last-child:nth-child(odd):not(:only-child){grid-column:auto;min-height:128px;flex-direction:column;align-items:stretch;justify-content:space-between}}
+.ac-tuile:only-child .ac-fl{top:50%;margin-top:-15px}   /* 22/12 : seul service de sa rangée = une bande pleine largeur, à toutes les tailles */
 .act{position:relative;overflow:hidden}.act.actif::before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;background:var(--lagon)}
 .act.actif{padding-left:18px}.act-b{min-height:44px;padding:0 16px}
 .histo{gap:8px}.histo .act-l{padding:0 10px 0 0;border:1px solid var(--ligne);border-radius:var(--r-carte);background:var(--surface)}.histo .act-l+.act-l{border-top:1px solid var(--ligne)}
@@ -1326,9 +1327,10 @@ h1,h2,h3,.wrap h1,.wrap h2{letter-spacing:-.02em}
 .proche-suivi{display:grid;gap:10px;margin:0 0 12px}.proche-suivi .btn{justify-self:start}
 .kb-proche{margin:6px 0;padding:8px 10px;border-radius:10px;background:#fff4e5;border:1px solid #f5c26b;font-size:15px}
 .proche-pub{padding-top:22px;padding-bottom:30px}.proche-mot{margin:14px 0}
-.ac-proche{display:flex;gap:12px;align-items:center;margin:14px 0 0;padding:12px 14px;border:1px dashed var(--ligne);border-radius:14px;color:var(--encre);text-decoration:none;min-height:56px}
-.ac-proche-t{display:grid;flex:1;gap:2px}.ac-proche-t small{color:var(--muted,#6b7280)}
-.ac-proche svg{width:18px;height:18px}
+.ac-proche{display:flex;gap:14px;align-items:center;margin:18px 0 0;padding:14px 16px;border:0;border-radius:var(--rx-xl);background:var(--action-doux);color:var(--encre);text-decoration:none;min-height:56px}
+.ac-proche-t{display:grid;flex:1;gap:2px}.ac-proche-t small{color:var(--texte-2);font-size:14px;line-height:1.35}
+.ac-proche-t b{line-height:1.25}.ac-proche-i{display:grid;place-items:center;flex:none;width:48px;height:48px;border-radius:50%;background:var(--surface);color:var(--lien)}.ac-proche-i svg{width:24px;height:24px}
+.ac-proche-f{display:grid;flex:none;color:var(--lien)}.ac-proche-f svg{width:20px;height:20px}.ac-proche:hover{color:var(--encre)}.ac-proche:hover .ac-proche-f{transform:translateX(3px)}
 
 /* Woolib refonte lot 3 (Food) : parcours repas façon Uber Eats / Deliveroo. Chargé après theme.css : ne s'appuie que sur les jetons (clair et sombre). */
 /* ---- apparition en cascade et micro-animations (coupées si l'appareil demande moins de mouvement) */
@@ -1559,6 +1561,7 @@ button.pastille{cursor:pointer}.pastille.ok{background:var(--canne-doux);color:v
   .feuille-t{flex:none;cursor:grab}.volet.glisse .feuille-t{cursor:grabbing}
   .feuille-corps{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain}
   .volet[data-h=bas] .feuille-corps{overflow:hidden}
+  .page-colis .volet[data-h=mi]{--fh:calc((100dvh - var(--haut-h) - var(--bas-h)) * .54)}   /* 22/12 : les deux adresses ET le bouton « Envoyer » visibles ensemble */
   .page-course{padding:0;max-width:none}.page-course .fiche{display:block;margin:0;padding:0}
   .page-course .carte-course{position:fixed;inset:var(--haut-h) 0 var(--bas-h) 0;z-index:1}
   .page-course .feuille-c{position:fixed;left:0;right:0;bottom:var(--bas-h);z-index:30}

@@ -22,7 +22,9 @@ const UIF = (() => {
   const RAYON = { menu: 'bol', entree: 'salade', plat: 'bol', accompagnement: 'frites', dessert: 'cake', boisson: 'cup', frais: 'cup', alcool: 'cup', apero: 'frites', glace: 'glace', epicerie: 'sac', maison: 'sac', autre: 'sac' };
   const ph = k => `<span class="ph" aria-hidden="true">${ic(k, 32)}</span>`;
   // la photo (avec ses dimensions) ou, sans photo, l'icône ; prio : image principale de la page (chargée tout de suite, en priorité)
-  const img = (src, k, w, h, prio) => src ? `<img src="${esc(photo(src))}" alt="" width="${w}" height="${h}" ${prio ? 'fetchpriority="high" decoding="async"' : 'loading="lazy" decoding="async"'}>` : ph(k);
+  // petite vignette : la version légère des photos de La Cuisine (x-s.webp), 5 à 10 fois moins lourde
+  const leger = (src, w) => w <= 160 ? src.replace(/(\/woolib\/img\/food\/[\w-]+?)(-s)?\.webp$/, '$1-s.webp') : src;
+  const img = (src, k, w, h, prio) => src ? `<img src="${esc(photo(leger(src, w)))}" alt="" width="${w}" height="${h}" ${prio ? 'fetchpriority="high" decoding="async"' : 'loading="lazy" decoding="async"'}>` : ph(k);
   document.addEventListener('error', e => {
     const i = e.target, w = i?.tagName === 'IMG' && i.closest('[data-ic]'); if (!w) return;
     i.hidden = true; if (!w.querySelector('.ph')) w.insertAdjacentHTML('beforeend', ph(w.dataset.ic));
@@ -169,7 +171,6 @@ async function afficherJours(terr) {
 const ETAPES = [['envoyee', '📨', 'Envoyée'], ['acceptee', '👍', 'Acceptée'], ['en_preparation', '👩‍🍳', 'En cuisine'], ['prete', '🛍️', 'Prête'], ['en_livraison', '🛵', 'En route'], ['livree', '🎉', 'Livrée']];
 const ST_CMD = { envoyee: ['att', 'Envoyée'], acceptee: ['ok', 'Acceptée'], refusee: ['ko', 'Refusée'], en_preparation: ['ok', 'En cuisine'], prete: ['ok', 'Prête'], en_livraison: ['ok', 'En route'],
   livree: ['gris', 'Livrée'], retiree: ['gris', 'Retirée'], annulee: ['ko', 'Annulée'] };
-const ST_RESTO = { brouillon: ['gris', 'Brouillon'], en_attente: ['att', 'En validation'], publie: ['ok', 'En ligne'], refuse: ['ko', 'Refusé'], pause: ['gris', 'En pause'] };
 // suivi : minuterie de rafraîchissement (suivi de commande, tableau du restaurateur), déclarée dans app.js pour rester accessible avant le chargement différé
 
 // panier : gardé sur l'appareil, un par restaurant

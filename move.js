@@ -34,6 +34,11 @@ const iconeLieu = t => /maison|chez/i.test(t) ? '🏠' : /travail|bureau|boulot/
 
 // panneau du bas à trois hauteurs (replié, moitié, plein) : se glisse du doigt, se règle d'un toucher ou au clavier sur la poignée.
 // Ne touche qu'à la hauteur (jamais de transform : la carte et le GPS en dépendent) ; sur ordinateur le panneau reste dans la page.
+// téléphone : le panneau du bas couvre une partie de la carte ; le point visé se place au milieu de ce qui reste visible
+function centrerCarte(carte, centre, zoom, volet) {
+  carte.setView(centre, zoom, { animate: false });
+  if (volet && matchMedia('(max-width:1023px)').matches) carte.panBy([0, Math.round((volet.offsetHeight - ($('.svc-barre')?.offsetHeight || 0)) / 2)], { animate: false });
+}
 const HAUTEURS_F = { bas: 168, mi: .4, haut: .84 };   // en pixels pour « bas », en part de la carte pour les autres (mêmes valeurs dans ui-course.css)
 function glisserFeuille(el, entete, zone, depart = 'mi') {
   const mobile = () => matchMedia('(max-width:1023px)').matches, ordre = ['bas', 'mi', 'haut'];
@@ -128,9 +133,9 @@ APP.pages.bouger = async () => {
     if (!L) return;
     calques.clearLayers();
     const m = ['depart', 'arrivee'].filter(k => pts[k]).map(k => L.circleMarker([pts[k].lat, pts[k].lng], { radius: 10, color: k === 'depart' ? '#C9401F' : '#3A1408', weight: 4, fillColor: '#fff', fillOpacity: 1 }).bindTooltip(k === 'depart' ? 'Départ' : 'Destination').addTo(calques));
-    if (pts.depart && pts.arrivee) { L.polyline([[pts.depart.lat, pts.depart.lng], [pts.arrivee.lat, pts.arrivee.lng]], { color: '#C9401F', weight: 5, dashArray: '8 8' }).addTo(calques); carte.fitBounds(L.featureGroup(m).getBounds().pad(0.3)); }
-    else if (m.length) carte.setView(m[0].getLatLng(), 14);
-    else { const c = CENTRES[terr] || CENTRES.Martinique; carte.setView([c[0], c[1]], c[2]); }
+    if (pts.depart && pts.arrivee) { L.polyline([[pts.depart.lat, pts.depart.lng], [pts.arrivee.lat, pts.arrivee.lng]], { color: '#C9401F', weight: 5, dashArray: '8 8' }).addTo(calques); carte.fitBounds(L.featureGroup(m).getBounds().pad(0.3), { paddingBottomRight: [0, matchMedia('(max-width:1023px)').matches ? $('#feuille').offsetHeight : 0] }); }
+    else if (m.length) centrerCarte(carte, m[0].getLatLng(), 14, $('#feuille'));
+    else { const c = CENTRES[terr] || CENTRES.Martinique; centrerCarte(carte, [c[0], c[1]], c[2], $('#feuille')); }
   };
   afficherEnCours('courses').catch(() => {});
   const feu = glisserFeuille($('#feuille'), $('#feuilleT'), $('#zoneCarte'));   // panneau du bas à trois hauteurs (téléphone)
