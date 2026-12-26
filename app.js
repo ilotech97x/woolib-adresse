@@ -9,14 +9,15 @@ const MODULES = {};
 function declarerUnivers(code, m) { MODULES[code] = m; }
 // routes et zone des univers, connues avant le chargement de leur fichier (chargement différé : la zone et l'accueil restent justes dès le premier écran)
 const UNIVERS = [
-  ['food', /^#\/(manger|commerce|resto|suivi|commandes|pro)\b/, 'food', '#/manger'],
+  ['food', /^#\/(manger|commerce|resto|suivi|commandes|pro|candidature)\b/, 'food', '#/manger'],
   ['move', /^#\/(bouger|move|woulib|course|courses|chauffeur|livreur|covoiturage|livraison|partage|admin\/woulib|gps)\b/, 'move', '#/bouger'],
   ['express', /^#\/(livrer|express|colis|transport|transporteur)\b/, 'move', '#/livrer']
 ];
 const universDe = h => UNIVERS.find(([, r]) => r.test(h));
 // registre lu dans la base (statut, ouverture par territoire) ; repli si la base ne répond pas.
 // BASE_V2 : la base a reçu univers.sql, move.sql et food.sql à jour (sinon les fonctions qui en dépendent restent masquées)
-let REGISTRE = null, BASE_V2 = false, BOUTIQUES = false, PROD_V1 = false, PAY2 = false, MAISON24 = false, PROCHE = false, AMIS = false, TRANSPORT = 0;   // PROD_V1 : production.sql installé (paiements, conditions acceptées, espace livreur, carte live) ; PAY2 : paiement2.sql (carte réservée puis débitée à l'acceptation) ; MAISON24 : maison_h24.sql (plats maison 24 h/24)
+let REGISTRE = null, BASE_V2 = false, BOUTIQUES = false, PROD_V1 = false, PAY2 = false, MAISON24 = false, PROCHE = false, AMIS = false, TRANSPORT = 0, CATALOGUE = false;   // CATALOGUE : catalogue.sql installé (un seul catalogue Woolib, partenaires sur candidature)
+     // PROD_V1 : production.sql installé (paiements, conditions acceptées, espace livreur, carte live) ; PAY2 : paiement2.sql (carte réservée puis débitée à l'acceptation) ; MAISON24 : maison_h24.sql (plats maison 24 h/24)
 // minuteries partagées entre les univers, déclarées ici pour rester accessibles avant le chargement différé de food.js et move.js (quitter() les arrête)
 let suivi = null, minuterie = null, suiviGps = null;
 // LANC : mode lancement (lancement.sql, woulib_lancement()) : { maison, restaurants, courses, commerce, colis, mobility, maison_id }.
@@ -34,14 +35,14 @@ async function chargerRegistre() {
   if (REGISTRE) return REGISTRE;
   try {
     // les trois requêtes partent ensemble (pas de chaîne au démarrage) ; la dernière dit si boutique.sql est installé
-    const [u, t, bq, pv, lanc, p2, m24, pr, am, tr] = await Promise.all([q(sb.from('univers').select('*').order('ordre')), q(sb.from('univers_territoires').select('univers, territoire, actif, parametres')),
+    const [u, t, bq, pv, lanc, p2, m24, pr, am, tr, cat] = await Promise.all([q(sb.from('univers').select('*').order('ordre')), q(sb.from('univers_territoires').select('univers, territoire, actif, parametres')),
       q(sb.from('restaurants').select('genre').limit(1)).then(() => true, () => false), q(sb.rpc('woulib_production_version')).then(() => true, () => false),
-      q(sb.rpc('woulib_lancement')).then(r => r || null, () => null), q(sb.rpc('woulib_paiement2_version')).then(() => true, () => false), q(sb.rpc('woulib_maison_h24_version')).then(() => true, () => false), q(sb.rpc('woulib_proche_version')).then(v => Number(v) >= 1, () => false), q(sb.rpc('amis_version')).then(v => Number(v) >= 1, () => false), q(sb.rpc('transport_version')).then(v => Number(v) || 0, () => 0)]);
+      q(sb.rpc('woulib_lancement')).then(r => r || null, () => null), q(sb.rpc('woulib_paiement2_version')).then(() => true, () => false), q(sb.rpc('woulib_maison_h24_version')).then(() => true, () => false), q(sb.rpc('woulib_proche_version')).then(v => Number(v) >= 1, () => false), q(sb.rpc('amis_version')).then(v => Number(v) >= 1, () => false), q(sb.rpc('transport_version')).then(v => Number(v) || 0, () => 0), q(sb.rpc('woulib_catalogue_version')).then(v => Number(v) >= 1, () => false)]);
     const avant = JSON.stringify(LANC); LANC = lanc; try { localStorage.setItem('wl-lanc', JSON.stringify(lanc)); } catch (e) { /* stockage plein ou bloqué */ }
     if (avant !== JSON.stringify(lanc) && typeof nav === 'function') nav();   // la barre du bas suit le réglage
     REGISTRE = u.filter(x => x.statut !== 'masque').map(x => ({ ...x, fermes: t.filter(y => y.univers === x.code && !y.actif).map(y => y.territoire),
       reglages: Object.fromEntries(t.filter(y => y.univers === x.code && y.parametres).map(y => [y.territoire, y.parametres])) })); BASE_V2 = true;
-    BOUTIQUES = bq; PROD_V1 = pv; PAY2 = pv && p2; MAISON24 = m24; PROCHE = pr; AMIS = am; TRANSPORT = tr;   // PROCHE : proche.sql installé (« Pour un proche »), sinon tout reste caché
+    BOUTIQUES = bq; PROD_V1 = pv; PAY2 = pv && p2; MAISON24 = m24; PROCHE = pr; AMIS = am; TRANSPORT = tr; CATALOGUE = cat;   // PROCHE : proche.sql installé (« Pour un proche »), sinon tout reste caché
   } catch (e) { REGISTRE = REPLI; }
   return REGISTRE;
 }
@@ -97,8 +98,9 @@ const SERVICES_WL = [
   ['commerce', ['commerce'], 'food', 'commerce', 'Commerce', 'Les boutiques du coin', '#/commerce', 'commerce', true]
 ];
 const icoService = k => k === 'panier' ? svg('M3 4h2.5l2 11h10.5l2-8H6.5M9 20h.01M17 20h.01') : ICO[k];
+// catalogue unique : Épicerie et Commerce n'existent plus à part, et « Manger » suit l'interrupteur « maison »
 // 'ouvert' | 'eteint' (mode lancement : « Bientôt ») | 'ferme' (pas encore sur ce territoire) | 'absent' (base pas à jour)
-const etatService = (s, terr) => (s[8] && REGISTRE && !BOUTIQUES) ? 'absent' : !s[1].some(modOn) ? 'eteint' : !universOuvert(s[2], terr) ? 'ferme' : 'ouvert';
+const etatService = (s, terr) => (s[8] && REGISTRE && (!BOUTIQUES || CATALOGUE)) ? 'absent' : !(CATALOGUE && s[0] === 'manger' ? modOn('maison') : s[1].some(modOn)) ? 'eteint' : !universOuvert(s[2], terr) ? 'ferme' : 'ouvert';
 // 23/12 : l'onglet « Colis » devient « Livrer » (colis, achat en magasin, meuble, matériel, déménagement : transport.js).
 // 22/12 : Manger, Se déplacer et Colis sont des onglets du bas ; la barre de raccourcis des pages de service (barreServices) les répétait, elle est retirée.
 // « Se déplacer » réunit trois choses : réserver un trajet, le GPS et les amis sur la carte. Ce sélecteur est en tête de la feuille Trajets et de la page Amis.
@@ -115,10 +117,10 @@ function ongletWoolib(h) {
   return '#/';
 }
 // fichiers chargés à la première ouverture (différés) : chaque univers charge d'abord ses dépendances communes (lancement, production, preuves), puis son code, dans l'ordre.
-const DF_LAN = 'lancement.js?v=3', DF_PROD = 'production.js?v=8', DF_PREU = 'preuves.js?v=2', DF_FOOD = 'food.js?v=31', DF_MOVE = 'move.js?v=32', DF_EXPRESS = 'express.js?v=22', DF_TRANSPORT = 'transport.js?v=2', DF_AMIS = 'amis.js?v=1';
+const DF_CAT = 'catalogue.js?v=1', DF_LAN = 'lancement.js?v=4', DF_PROD = 'production.js?v=8', DF_PREU = 'preuves.js?v=2', DF_FOOD = 'food.js?v=32', DF_MOVE = 'move.js?v=33', DF_EXPRESS = 'express.js?v=22', DF_TRANSPORT = 'transport.js?v=2', DF_AMIS = 'amis.js?v=1';
 // statuts d'une boutique : ici car Food, l'espace pro ET l'espace chauffeur les affichent (22/12 : « ST_RESTO is not defined » sur #/chauffeur)
 const ST_RESTO = { brouillon: ['gris', 'Brouillon'], en_attente: ['att', 'En validation'], publie: ['ok', 'En ligne'], refuse: ['ko', 'Refusé'], pause: ['gris', 'En pause'] };
-const MOD_FOOD = [DF_LAN, DF_PROD, DF_PREU, DF_FOOD];
+const MOD_FOOD = [DF_LAN, DF_PROD, DF_PREU, DF_FOOD, DF_CAT];
 const MOD_MOVE = [DF_LAN, DF_PROD, DF_PREU, DF_MOVE];
 const MOD_EXPRESS = [DF_LAN, DF_PROD, DF_PREU, DF_MOVE, DF_EXPRESS];   // Express réutilise roles() et lienGps() de Move
 const MOD_TOUT = [DF_LAN, DF_PROD, DF_PREU, DF_FOOD, DF_MOVE, DF_EXPRESS];   // Activité : les statuts des trois univers
@@ -155,13 +157,13 @@ const APP = {
   icones: () => ICO,
   differes: {
     // univers chargés à la première ouverture de leurs pages (dépendances communes déjà dans la liste)
-    manger: MOD_FOOD, commerce: MOD_FOOD, resto: MOD_FOOD, suivi: MOD_FOOD, commandes: MOD_FOOD,
+    manger: MOD_FOOD, commerce: MOD_FOOD, resto: MOD_FOOD, suivi: MOD_FOOD, commandes: MOD_FOOD, candidature: MOD_FOOD,
     bouger: MOD_MOVE, move: MOD_MOVE, woulib: MOD_MOVE, course: MOD_MOVE, courses: MOD_MOVE, chauffeur: MOD_EXPRESS, livraison: MOD_MOVE, partage: MOD_MOVE,
     livreur: MOD_MOVE, covoiturage: MOD_MOVE,
     express: MOD_EXPRESS, colis: MOD_EXPRESS, livrer: [...MOD_MOVE, DF_TRANSPORT], transport: [...MOD_MOVE, DF_TRANSPORT], transporteur: [...MOD_MOVE, DF_TRANSPORT],
     bientot: [DF_LAN], lancement: [DF_LAN],
-    pro: [...MOD_FOOD, 'pro.js?v=7'], recherche: [...MOD_FOOD, 'recherche.js?v=5'],
-    gps: 'gps.js?v=8', amis: DF_AMIS, telephone: 'telephone.js?v=2', projets: 'projets.js?v=5', projet: 'projets.js?v=5', assistance: 'compte.js?v=9', proche: 'proche.js?v=1'
+    pro: [...MOD_FOOD, 'pro.js?v=8'], recherche: [...MOD_FOOD, 'recherche.js?v=6'],
+    gps: 'gps.js?v=8', amis: DF_AMIS, telephone: 'telephone.js?v=2', projets: 'projets.js?v=5', projet: 'projets.js?v=5', assistance: 'compte.js?v=10', proche: 'proche.js?v=2'
   },   // chargés à la première ouverture (l'activité, page d'app.js, charge elle-même les trois univers)
   // bouton retour d'une page ouverte directement (lien partagé) : l'accueil de son univers
   parent: h => { const p = h.split('?')[0], u = universDe(p)?.[3]; return u && u !== p ? u : '#/'; },
@@ -198,7 +200,7 @@ const tauxPro = (code, cle = 'commission_pct') => Number(univers(code)?.parametr
 // territoire : feuille du bas ouverte depuis la barre du haut ; le choix est gardé sur l'appareil
 function choisirTerritoire() {
   const d = document.createElement('dialog'), t = territoireActif(); d.className = 'feuille'; d.setAttribute('aria-labelledby', 'tTerr');
-  d.innerHTML = `<h2 id="tTerr">Où êtes-vous ?</h2><p class="muted petit">Woolib vous montre les restaurants, les commerces et les chauffeurs de ce territoire.</p>
+  d.innerHTML = `<h2 id="tTerr">Où êtes-vous ?</h2><p class="muted petit">Woolib vous montre ce qui est disponible sur ce territoire.</p>
     <div class="choix-l">${NOMS_TERRITOIRES.filter(x => x !== 'Autre pays').map(x => `<button type="button" data-terr="${esc(x)}" aria-pressed="${x === t}">${ICO.pin}<span>${esc(x)}</span>${x === t ? ICO.coche : ''}</button>`).join('')}</div>
     <button type="button" class="btn btn-plein" data-fermer style="margin-top:14px">Fermer</button>`;
   document.body.append(d); d.showModal();
@@ -248,7 +250,7 @@ async function afficherEnCours(quoi) {
     quoi === 'commandes' ? [] : q(sb.from('courses').select('id, statut, arrivee_txt').eq('client_id', moi.id).in('statut', ['demande', 'acceptee', 'en_route', 'arrivee', 'a_bord']).order('created_at', { ascending: false }).limit(1)).catch(() => [])]);
   const pas = (l, st) => Math.max(1, l.findIndex(e => e[0] === st) + 1) / l.length * 100;
   const ec = (h, ico, c, t, s, p) => `<a class="en-cours" href="${h}"><span class="ico-t ${c}">${ico}</span><span class="ec-t"><b>${esc(t)}</b><small>${esc(s)}</small><i class="prog"><i style="width:${p}%"></i></i></span><em>Suivre</em></a>`;
-  if ($('#enCours')) $('#enCours').innerHTML = [...cmd.map(c => ec('#/suivi/' + c.id, estBoutique(c.restaurants) ? ICO.commerce : ICO.manger, estBoutique(c.restaurants) ? 't-com' : 't-food', c.restaurants?.nom || 'Votre commande', `${estBoutique(c.restaurants) ? 'Achat' : 'Repas'} · ${ST_CMD[c.statut]?.[1] || ''}`, pas(ETAPES, c.statut))),
+  if ($('#enCours')) $('#enCours').innerHTML = [...cmd.map(c => ec('#/suivi/' + c.id, estBoutique(c.restaurants) ? ICO.commerce : ICO.manger, estBoutique(c.restaurants) ? 't-com' : 't-food', CATALOGUE ? 'Votre commande Woolib' : c.restaurants?.nom || 'Votre commande', `${estBoutique(c.restaurants) ? 'Achat' : 'Repas'} · ${ST_CMD[c.statut]?.[1] || ''}`, pas(ETAPES, c.statut))),
     ...crs.map(c => ec('#/course/' + c.id, ICO.taxi, 't-move', 'Vers ' + c.arrivee_txt, 'Taxi/VTC · ' + (ST_COURSE[c.statut]?.[1] || ''), pas(ETAPES_C, c.statut)))].join('');
 }
 
@@ -261,22 +263,22 @@ APP.pages['espace-pro'] = async () => {
 
 // juste après l'inscription : choisir ce qu'on vient faire (chacun peut proposer ses services, vérifié avant publication)
 const PROFILS = () => [[ICO.accueil, 'Commander et me déplacer', 'Repas, courses, VTC, taxis, GPS. C’est gratuit.', '#/', null],
-  [ICO.manger, 'J’ai un restaurant, un snack, un traiteur', 'Votre carte en ligne, des livreurs sans en embaucher.', '#/pro/resto/nouveau', `Commission ${tauxPro('food')} % sur les repas`],
-  ...!BOUTIQUES ? [] : [[ICO.commerce, 'J’ai un commerce : boissons, épicerie, dépannage', 'Votre boutique en ligne : les clients remplissent leur panier, vous livrez ou ils passent prendre.', '#/pro/boutique/nouveau', `Commission ${tauxPro('food', 'commission_commerces_pct')} % sur les ventes`]],
-  [ICO.taxi, 'Je suis chauffeur VTC ou taxi', 'Des courses près de chez vous, payées directement par le client.', '#/chauffeur', `Commission ${tauxPro('move')} % sur les courses`],
-  [ICO.colis, 'Je veux livrer (scooter, vélo, voiture)', LANC?.maison ? 'Une commission sur chaque repas livré, plus 100 % des frais de livraison et des pourboires. Statut indépendant.' : 'Les frais de livraison et 100 % des pourboires pour vous.', '#/chauffeur?livreur=1', LANC?.maison ? 'Commission sur les repas livrés, payée chaque semaine' : 'Commission 10 % sur les frais de livraison, 0 % sur les pourboires'],
+  ...CATALOGUE ? [[ICO.manger, 'Je cuisine ou je vends des produits', 'Vos articles entrent dans le catalogue Woolib, nos livreurs s’occupent du reste.', '#/candidature', `Commission ${tauxPro('food')} % sur les repas`]] : [[ICO.manger, 'J’ai un restaurant, un snack, un traiteur', 'Votre carte en ligne, des livreurs sans en embaucher.', '#/pro/resto/nouveau', `Commission ${tauxPro('food')} % sur les repas`]],
+  ...!BOUTIQUES || CATALOGUE ? [] : [[ICO.commerce, 'J’ai un commerce : boissons, épicerie, dépannage', 'Votre boutique en ligne : les clients remplissent leur panier, vous livrez ou ils passent prendre.', '#/pro/boutique/nouveau', `Commission ${tauxPro('food', 'commission_commerces_pct')} % sur les ventes`]],
+  [ICO.taxi, 'Je suis chauffeur VTC ou taxi', CATALOGUE ? 'Indépendant, payé à la course : vous voyez le montant avant d’accepter.' : 'Des courses près de chez vous, payées directement par le client.', '#/chauffeur', `Commission ${tauxPro('move')} % sur les courses`],
+  [ICO.colis, 'Je veux livrer (scooter, vélo, voiture)', CATALOGUE ? 'Indépendant, payé à la livraison, plus 100 % des pourboires.' : LANC?.maison ? 'Une commission sur chaque repas livré, plus 100 % des frais de livraison et des pourboires. Statut indépendant.' : 'Les frais de livraison et 100 % des pourboires pour vous.', '#/chauffeur?livreur=1', LANC?.maison ? 'Commission sur les repas livrés, payée chaque semaine' : 'Commission 10 % sur les frais de livraison, 0 % sur les pourboires'],
   ...TRANSPORT ? [[ICO.camion, TRANSPORT >= 2 ? 'Transport, déménagement, montage, convoyage' : 'Je suis transporteur ou déménageur', 'Des demandes près de chez vous, vous fixez votre prix par devis.', '#/transporteur', `Commission ${reglage('express', territoireActif(), 'transport_commission_pct') ?? 10} % sur les missions terminées`]] : [],
   [ICO.pro, 'Je propose mes services', 'Ménage, jardin, bricolage, informatique, conciergerie…', 'https://immo.ilo-tech.com/#/compte/partenaire', `Commission ${tauxPro('living')} % sur les prestations`],
   [ICO.maison, 'Je loue un logement', 'Villa, gîte, appartement : vos réservations, vos règles.', 'https://immo.ilo-tech.com/#/compte/logements', `Commission ${tauxPro('living')} % sur les séjours`],
   [ICO.billet, 'J’organise des événements', 'Billets QR code, contrôle à l’entrée, liste des participants.', 'https://ilo-tech.com/pass/#/orga', `Commission ${tauxPro('events')} % sur les billets payants, 0 % sur les gratuits`]];
-const cartesProfils = l => `<div class="profils liste-g">${l.map(([i, t, d, h, c]) => `<a class="profil-c" href="${h}"><span class="ico-t">${i}</span><div><b>${t}</b><small>${d}</small>${c ? `<em>${c} · inscription gratuite</em>` : ''}</div>${ICO.droite}</a>`).join('')}</div>`;
+const cartesProfils = l => `<div class="profils liste-g">${l.map(([i, t, d, h, c]) => `<a class="profil-c" href="${h}"><span class="ico-t">${i}</span><div><b>${t}</b><small>${d}</small>${c ? `<em>${c} · ${CATALOGUE && h.startsWith('#') ? 'candidature' : 'inscription'} gratuite</em>` : ''}</div>${ICO.droite}</a>`).join('')}</div>`;
 APP.pages.bienvenue = async () => {
   await chargerRegistre();
   vue(`<div class="wrap bienvenue"><h1>Bienvenue${profil?.prenom ? ' ' + esc(profil.prenom) : ''} !</h1><p class="muted">Que voulez-vous faire avec Woolib ? Tout se fait avec le même compte, et vous pourrez en faire plusieurs.</p>${cartesProfils(PROFILS())}</div>`);
 };
 APP.pages.pros = async () => {
   await chargerRegistre();
-  vue(`<div class="wrap bienvenue"><h1>Gagnez avec Woolib</h1><p class="muted">Inscription gratuite. Vos clients vous paient directement ; Woolib prend seulement une petite commission sur ce que vous vendez, réglée une fois par mois. Chaque pro est vérifié avant sa mise en ligne.</p>
+  vue(`<div class="wrap bienvenue"><h1>Gagnez avec Woolib</h1><p class="muted">${CATALOGUE ? 'Vous candidatez, nous choisissons et nous vérifions. Vous restez indépendant et vous êtes payé à la course, à la livraison ou à la vente : pas de salaire, pas d’abonnement.' : 'Inscription gratuite. Vos clients vous paient directement ; Woolib prend seulement une petite commission sur ce que vous vendez, réglée une fois par mois. Chaque pro est vérifié avant sa mise en ligne.'}</p>
     ${cartesProfils(PROFILS().slice(1))}
     <section class="section"><h2>Pourquoi les pros choisissent Woolib</h2><div class="pourquoi">${[['Une commission juste', 'De 5 à 10 % selon l’activité, contre souvent 25 à 30 % sur les grandes plateformes. Pas d’abonnement, pas de frais d’inscription.'],
       ['Votre argent tout de suite', 'Le client vous paie directement. Vous réglez la commission une fois par mois.'],
@@ -321,12 +323,12 @@ APP.pages.compte = async sous => {
     ${groupe('Réglages', [['#/notifs', ICO.cloche, 'Notifications', 'Commandes, trajets, réponses de l’équipe'], ['#/compte/confidentialite', ICO.donnees, 'Confidentialité et mes données', 'Télécharger mes données, supprimer mon compte'],
       ['#/compte/securite', ICO.bouclier, 'Sécurité', 'Mot de passe, appareils connectés']])}
     ${blocInstallation()}
-    ${groupe('Espace pro', [...resto.length ? [['#/pro', bq ? ICO.commerce : ICO.manger, bq ? 'Ma boutique' : 'Mon restaurant', 'Carte, articles, stock, commandes en direct']] : [],
-      ...ch.length ? [['#/chauffeur', ch[0].type === 'livreur' ? ICO.colis : ICO.taxi, 'Espace chauffeur et livreur', 'Courses, livraisons, colis, gains']] : [], ['#/pros', ICO.pro, 'Devenir partenaire', 'Restaurant, commerce, chauffeur, livreur']])}
+    ${groupe('Espace pro', [...resto.length ? [['#/pro', bq ? ICO.commerce : ICO.manger, CATALOGUE ? 'Mon espace partenaire' : bq ? 'Ma boutique' : 'Mon restaurant', 'Carte, articles, stock, commandes en direct']] : [],
+      ...ch.length ? [['#/chauffeur', ch[0].type === 'livreur' ? ICO.colis : ICO.taxi, 'Espace chauffeur et livreur', 'Courses, livraisons, colis, gains']] : [], ['#/pros', ICO.pro, 'Travailler avec Woolib', 'Chauffeur, livreur, transporteur, cuisine']])}
     ${groupe('Aide et sécurité', [['#/assistance', ICO.aide, 'Assistance', 'Une question, un problème, mes signalements'], [wa(WA, 'Bonjour, j’ai une question sur Woolib.'), ICO.telephone, 'Aide sur WhatsApp', '0696 48 26 78'],
       ['cgu.html', ICO.document, 'Conditions d’utilisation', ''], ['cgv.html', ICO.document, 'Conditions de vente', 'Repas, courses, colis'], ['confidentialite.html', ICO.document, 'Politique de confidentialité', ''],
       ['mentions-legales.html', ICO.document, 'Mentions légales', ''], ['conditions-livreurs.html', ICO.document, 'Conditions livreurs et chauffeurs', ''], ['conditions-commercants.html', ICO.document, 'Conditions commerçants et restaurants', '']])}
-    ${groupe('Plus', [['#/compte/favoris', ICO.coeur, 'Favoris', 'Restaurants et commerces'], ['#/projets', ICO.calendrier, 'Mes projets', 'Anniversaire, mariage, séjour…'], ['#/gps', ICO.gps, 'GPS et alertes route', 'Itinéraire, guidage à la voix, accidents et routes coupées'], ...AMIS ? [['#/amis', ICO.gens, 'Amis sur la carte', 'Voir vos proches et leur parler, comme avec un talkie-walkie']] : [],
+    ${groupe('Plus', [...CATALOGUE ? [] : [['#/compte/favoris', ICO.coeur, 'Favoris', 'Restaurants et commerces']], ['#/projets', ICO.calendrier, 'Mes projets', 'Anniversaire, mariage, séjour…'], ['#/gps', ICO.gps, 'GPS et alertes route', 'Itinéraire, guidage à la voix, accidents et routes coupées'], ...AMIS ? [['#/amis', ICO.gens, 'Amis sur la carte', 'Voir vos proches et leur parler, comme avec un talkie-walkie']] : [],
       ['https://ilo-tech.com/pass/', ICO.billet, 'Événements et billets', 'Sur EventPass, même compte'], ['https://immo.ilo-tech.com/', ICO.maison, 'Logements et séjours', 'Sur Kaz An Nou, même compte'],
       ...profil?.role === 'admin' || mesModerations.length ? [['https://central.ilo-tech.com/', ICO.bouclier, 'Administration (ILO Central)', 'Validations, modération, assistance, chiffres']] : [],
       ...profil?.role === 'admin' && LANC ? [['#/lancement', ICO.bientot, 'Lancement et livreurs', 'Modules ouverts, Woolib Maison, commission, relevé']] : []])}
@@ -357,7 +359,7 @@ APP.pages.activite = async () => {
   // chaque domaine garde son icône, sa couleur et ses propres statuts (Activité, maquette)
   const TYPES = { repas: [ICO.manger, 't-food', 'Repas'], achats: [ICO.commerce, 't-com', 'Achat'], colis: [ICO.colis, 't-colis', 'Colis'], trajets: [ICO.taxi, 't-move', 'Taxi/VTC'], transports: [ICO.camion, 't-colis', 'Transport'] };
   const jour = d => fmt(d, { weekday: 'short', day: 'numeric', month: 'short' });
-  const l = [...cmd.map(c => { const t = estBoutique(c.restaurants) ? 'achats' : 'repas'; return { type: t, titre: c.restaurants?.nom || 'Commande', sous: `${TYPES[t][2]} · ${jour(c.created_at)} · ${eur(c.total)}${c.mode === 'livraison' ? ' · livraison' : ' · à retirer'}`,
+  const l = [...cmd.map(c => { const t = estBoutique(c.restaurants) && !CATALOGUE ? 'achats' : 'repas'; return { type: t, titre: CATALOGUE ? 'Commande Woolib' : c.restaurants?.nom || 'Commande', sous: `${TYPES[t][2]} · ${jour(c.created_at)} · ${eur(c.total)}${c.mode === 'livraison' ? ' · livraison' : ' · à retirer'}`,
       st: ST_CMD[c.statut], quand: c.created_at, lien: '#/suivi/' + c.id, actif: ACT_CMD.includes(c.statut), encore: ['livree', 'retiree'].includes(c.statut) ? [c.id, c.restaurant_id] : null }; }),
     ...crs.map(c => ({ type: 'trajets', titre: `${c.depart_txt} → ${c.arrivee_txt}`, sous: `Taxi/VTC · ${jour(c.created_at)} · ${eur(c.prix_estime)}`, st: ST_COURSE[c.statut], quand: c.created_at, lien: '#/course/' + c.id, actif: ACT_CRS.includes(c.statut) })),
     ...cls.map(c => ({ type: 'colis', titre: c.role === 'livreur' ? `Colis à livrer · ${c.depot_txt}` : `Colis pour ${c.depot_nom}`, sous: `Colis · ${jour(c.created_at)} · ${eur(c.prix)}`, st: ST_COLIS[c.statut], quand: c.created_at, lien: '#/colis/' + c.id, actif: ACT_COLIS.includes(c.statut) })),
@@ -368,7 +370,7 @@ APP.pages.activite = async () => {
   const ligne = x => `<div class="act-l"><a class="act" href="${x.lien}">${ico(x)}<span class="act-t"><b>${esc(x.titre)}</b><small>${esc(x.sous)}</small></span>${x.st ? `<span class="act-st ${x.st[0]}">${esc(x.st[1])}</span>` : ''}</a>
     ${x.encore ? `<button type="button" class="btn btn-s" data-encore="${x.encore[0]}" data-resto="${x.encore[1]}">Recommander</button>` : ''}</div>`;
   const enCours = l.filter(x => x.actif), passe = l.filter(x => !x.actif);
-  const FILTRES = [['', 'Tout'], ['repas', 'Repas'], ...BOUTIQUES ? [['achats', 'Achats']] : [], ['colis', 'Colis'], ...TRANSPORT ? [['transports', 'Transports']] : [], ['trajets', 'Taxi/VTC']];
+  const FILTRES = [['', 'Tout'], ['repas', 'Repas'], ...BOUTIQUES && !CATALOGUE ? [['achats', 'Achats']] : [], ['colis', 'Colis'], ...TRANSPORT ? [['transports', 'Transports']] : [], ['trajets', 'Taxi/VTC']];
   vue(`<div class="wrap activite"><h1>Activité</h1><div class="puces" role="group" aria-label="Filtrer">${FILTRES.map(([k, t]) => `<a href="#/activite${k ? '?f=' + k : ''}" class="${f === k ? 'on' : ''}" ${f === k ? 'aria-current="true"' : ''}>${t}</a>`).join('')}</div>
     ${enCours.length ? `<h2>En cours</h2><div class="acts">${enCours.map(carte).join('')}</div>` : ''}
     ${passe.length ? `<h2>Historique</h2><div class="acts histo">${passe.map(ligne).join('')}</div>` : ''}

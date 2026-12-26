@@ -1,7 +1,7 @@
 {
   "name": "Woolib — repas, VTC, taxis et GPS",
   "short_name": "Woolib",
-  "description": "Les restaurants et les boutiques d’ici livrés ou à retirer, des chauffeurs VTC et taxis vérifiés, l’envoi de colis et un GPS avec les alertes route des conducteurs.",
+  "description": "Le catalogue Woolib livré ou à retirer, des chauffeurs VTC et taxis vérifiés, l’envoi de colis et un GPS avec les alertes route des conducteurs.",
   "lang": "fr",
   "start_url": "./#/",
   "scope": "./",

@@ -1351,6 +1351,22 @@ h1,h2,h3,.wrap h1,.wrap h2{letter-spacing:-.02em}
 .gps-res{display:flex;align-items:center;gap:10px}.gps-res svg{flex:none;width:20px;height:20px;color:var(--action)}
 .depl [aria-current=page],.page-trajet .depl [aria-current=page],.gps .depl [aria-current=page]{color:var(--action-survol)}
 
+/* 26/12 : catalogue unique (catalogue.js) */
+.cat-h{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 12px;margin:8px 0 4px}
+.page-cat .cat-h h1{margin:0;font-size:clamp(22px,6vw,30px)}
+.page-cat .rch-form{margin:8px 0}
+.cat-ray{position:sticky;top:0;z-index:3;display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:8px var(--g);margin:0 calc(-1 * var(--g));background:var(--fond)}
+.cat-ray:empty{display:none}
+.cat-ray button{flex:none;min-height:44px}
+.cat-liste{grid-template-columns:minmax(0,1fr)}
+.cat-liste .prod-t .cat-par{color:var(--texte-2)}
+@media (min-width:760px){.cat-liste{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (min-width:1200px){.cat-liste{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.cat-pan{margin:8px 0}.cat-pan p{margin:4px 0 10px}
+.cat-tete{display:flex;align-items:center;gap:12px;padding:12px 0 4px}
+.cat-tete h1{margin:0;font-size:22px}.cat-tete p{margin:2px 0 0}.cat-tete .rond{position:static;flex:none}
+.cat-note{margin:4px 0 10px}
+
 /* Woolib refonte lot 3 (Food) : parcours repas façon Uber Eats / Deliveroo. Chargé après theme.css : ne s'appuie que sur les jetons (clair et sombre). */
 /* ---- apparition en cascade et micro-animations (coupées si l'appareil demande moins de mouvement) */
 @keyframes fd-monte{from{opacity:0;translate:0 14px}to{opacity:1;translate:0 0}}

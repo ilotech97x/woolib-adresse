@@ -5,13 +5,13 @@
 'use strict';
 
 // état (statut de la commande) -> [étape de la frise 0 à 4, grand titre]
-const ETATS = { envoyee: [0, 'Commande envoyée au restaurant'], acceptee: [1, 'Commande acceptée'], en_preparation: [2, 'En cuisine'], prete: [2, 'Prête, un livreur arrive'],
+const ETATS = { envoyee: [0, 'Commande envoyée'], acceptee: [1, 'Commande acceptée'], en_preparation: [2, 'En cuisine'], prete: [2, 'Prête, un livreur arrive'],
   en_livraison: [3, 'En route vers vous'], livree: [4, 'Livrée, bon appétit !'], retiree: [4, 'Retirée'] };
 const ETAPES = ['Reçue', 'Acceptée', 'En préparation', 'En route', 'Livrée'];
 
 const carte = d => {
   const fini = ['refusee', 'annulee'].includes(d.statut), [i, titre] = ETATS[d.statut] || [0, 'Commande en cours'];
-  return `<div class="wrap proche-pub"><span class="px">Livraison pour vous</span><h1>${esc(d.commerce)}</h1>
+  return `<div class="wrap proche-pub"><span class="px">Livraison pour vous</span><h1>${CATALOGUE ? 'Un repas arrive pour vous' : esc(d.commerce)}</h1>${CATALOGUE ? `<p class="muted petit">Préparé par ${esc(d.commerce)}</p>` : ''}
     ${fini ? `<div class="verdict ko"><big>😕</big>Cette commande a été annulée.</div>`
       : `<p class="suivi-grand" aria-live="polite">${esc(titre)}</p>
         ${d.heure_estimee && i < 4 ? `<p class="muted" style="margin:-6px 0 10px">Arrivée prévue vers ${esc(new Date(d.heure_estimee).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }))}</p>` : ''}
@@ -30,7 +30,7 @@ APP.pages.proche = async jeton => {
     vue(carte(d));
     if (['livree', 'retiree', 'refusee', 'annulee'].includes(d.statut)) { clearInterval(suivi); suivi = null; }
   };
-  attente();
+  attente(); await chargerRegistre();
   await dessiner();
   clearInterval(suivi); suivi = setInterval(() => { if (location.hash.startsWith('#/proche/') && !document.hidden) dessiner().catch(() => {}); }, 15000);
 };

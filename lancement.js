@@ -18,7 +18,8 @@ const BT = {
     liste: ['Des chauffeurs vérifiés, le prix avant de partir', 'Le GPS qui partage les alertes route'] }
 };
 const ORDRE = ['restaurants', 'courses', 'commerce', 'colis', 'mobility'];
-const ferme = m => !modOn(m);
+const HORS_CAT = ['restaurants', 'courses', 'commerce'];   // catalogue unique : ces modules n'existent plus
+const ferme = m => !modOn(m) && !(CATALOGUE && HORS_CAT.includes(m));
 
 // Qui est déjà inscrit à l'alerte (avec compte seulement)
 const mesInterets = async () => moi ? new Set((await q(sb.from('lancement_interets').select('module')).catch(() => [])).map(x => x.module)) : new Set();
@@ -37,7 +38,7 @@ async function basculerAlerte(b) {
 
 // page d'un module éteint (ou, sans module, la liste de tout ce qui arrive)
 async function pageBientot(m) {
-  await lancementPret();
+  await lancementPret(); if (CATALOGUE && HORS_CAT.includes(m)) return rediriger('#/manger');
   const f = BT[m];
   if (m && f && !ferme(m)) return rediriger(m === 'colis' ? '#/express' : m === 'mobility' ? '#/bouger' : m === 'commerce' ? '#/commerce' : '#/manger' + (m === 'courses' ? '?rub=courses' : ''));
   const deja = await mesInterets();
@@ -122,7 +123,7 @@ APP.pages.lancement = async () => {
     const mf = d.maison_fiche;
     vue(`<div class="wrap page-pro lancement-adm" style="max-width:760px"><a href="#/compte" class="retour-l" style="display:inline-flex">Mon compte</a><h1>Lancement et livreurs</h1>
       <section class="panneau"><h2>Ce qui est ouvert</h2><p class="muted petit">Remettre un module en service = cocher la case. Rien n’est supprimé ; les pages fermées montrent « Bientôt sur Woolib ».</p>
-        ${Object.keys(MOD_L).map(k => `<label class="coche lc-mod"><input type="checkbox" data-mod="${k}" ${d[k] ? 'checked' : ''}> <span><b>${MOD_L[k]}</b>${d.interets?.[k] ? `<small>${d.interets[k]} personne${d.interets[k] > 1 ? 's' : ''} à prévenir</small>` : ''}</span></label>`).join('')}</section>
+        ${Object.keys(MOD_L).filter(k => !(CATALOGUE && HORS_CAT.includes(k))).map(k => `<label class="coche lc-mod"><input type="checkbox" data-mod="${k}" ${d[k] ? 'checked' : ''}> <span><b>${CATALOGUE && k === 'maison' ? 'Manger : le catalogue Woolib' : MOD_L[k]}</b>${d.interets?.[k] ? `<small>${d.interets[k]} personne${d.interets[k] > 1 ? 's' : ''} à prévenir</small>` : ''}</span></label>`).join('')}</section>
       <section class="panneau"><h2>Woolib Maison</h2>${mf ? `<p><b>${esc(mf.nom)}</b> · ${mf.statut === 'publie' ? 'publiée' : esc(mf.statut)} · ${mf.ouvert ? 'ouverte' : 'fermée'} · ${mf.plats} article${mf.plats > 1 ? 's' : ''} en ligne</p>
         <div class="actions"><a class="btn btn-p" href="#/pro/menu/${mf.id}">Saisir ou modifier le menu</a><a class="btn btn-sec" href="#/pro">Ouvrir ou fermer, commandes</a></div>
         <p class="muted petit">Prix fixes saisis ici : plats, boissons, desserts, plat du jour.</p>`

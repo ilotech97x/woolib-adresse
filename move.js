@@ -465,23 +465,23 @@ APP.pages.livraison = async id => {
 };
 
 function formChauffeur(ch) {
-  const x = ch || { type: 'vtc', numero_carte: '', siret: '', vehicule: '', immatriculation: '', couleur: '', places: 4, categorie: 'berline', livraisons: false, territoire: profil?.territoire && TERRITOIRES[profil.territoire] ? profil.territoire : terrPrefere() || 'Martinique' };
-  vue(`<div class="wrap" style="padding:22px 20px;max-width:760px"><a href="#/chauffeur" class="petit">← Espace ${x.type === 'livreur' ? 'livreur' : 'chauffeur'}</a><h1>${ch ? 'Mes informations' : 'Devenir chauffeur ou livreur'}</h1>
+  const x = ch || { type: param().livreur ? 'livreur' : 'vtc', numero_carte: '', siret: '', vehicule: '', immatriculation: '', couleur: '', places: 4, categorie: 'berline', livraisons: false, territoire: profil?.territoire && TERRITOIRES[profil.territoire] ? profil.territoire : terrPrefere() || 'Martinique' };
+  vue(`<div class="wrap" style="padding:22px 20px;max-width:760px"><a href="#/chauffeur" class="petit">← Espace ${x.type === 'livreur' ? 'livreur' : 'chauffeur'}</a><h1>${ch ? 'Mes informations' : CATALOGUE ? 'Candidature chauffeur ou livreur' : 'Devenir chauffeur ou livreur'}</h1>
     ${ch?.statut === 'valide' ? '<p class="petit" style="color:var(--rouge)">Changer de statut, de carte, de plaque, de catégorie ou de territoire relance la vérification de votre compte.</p>' : ''}
-    <form class="f" id="fCh"><div class="ligne2"><label>Je suis<select name="type"><option value="vtc" ${x.type === 'vtc' ? 'selected' : ''}>Chauffeur VTC</option><option value="taxi" ${x.type === 'taxi' ? 'selected' : ''}>Taxi</option>
+    ${CATALOGUE && !ch ? '<div class="panneau" style="margin-bottom:18px"><b>Indépendant, payé à la course</b><p class="petit" style="margin:4px 0 0">Vous voyez le montant avant d’accepter, vous choisissez vos courses et vos horaires. Il n’y a pas de salaire : vous gérez vos charges et votre assurance.</p></div>' : ''}<form class="f" id="fCh"><div class="ligne2"><label>Je suis<select name="type"><option value="vtc" ${x.type === 'vtc' ? 'selected' : ''}>Chauffeur VTC</option><option value="taxi" ${x.type === 'taxi' ? 'selected' : ''}>Taxi</option>
         <option value="livreur" ${x.type === 'livreur' ? 'selected' : ''}>Livreur (scooter, vélo, voiture)</option></select></label><label>Territoire<select name="territoire">${optsTerritoires(x.territoire)}</select></label></div>
       <p class="muted petit" id="aideType" style="margin:0"></p>
-      <div class="ligne2"><label class="pro">N° carte professionnelle / licence<input name="numero_carte" minlength="4" maxlength="40" value="${esc(x.numero_carte || '')}"></label><label>SIRET<input name="siret" pattern="[0-9 ]{9,17}" maxlength="17" value="${esc(x.siret || '')}"></label></div>
+      <div class="ligne2"><label class="pro">N° carte professionnelle / licence<input name="numero_carte" minlength="4" maxlength="40" value="${esc(x.numero_carte || '')}"></label><label>SIRET<input name="siret" pattern="${CATALOGUE ? '([0-9] *){14}' : '[0-9 ]{9,17}'}" title="14 chiffres" maxlength="20" value="${esc(x.siret || '')}"></label></div>
       <div class="ligne3"><label>Véhicule<input name="vehicule" required minlength="2" maxlength="60" placeholder="Toyota Corolla, scooter 125, vélo…" value="${esc(x.vehicule)}"></label><label>Immatriculation<input name="immatriculation" minlength="4" maxlength="15" value="${esc(x.immatriculation || '')}"></label><label>Couleur<input name="couleur" maxlength="30" value="${esc(x.couleur || '')}"></label></div>
       <div class="ligne2 pro"><label>Catégorie<select name="categorie">${Object.entries(CATS).map(([k, [i, t, d]]) => `<option value="${k}" ${k === x.categorie ? 'selected' : ''}>${i} ${t} (${d})</option>`).join('')}</select></label><label>Places passagers<input name="places" type="number" min="1" max="8" value="${x.places}"></label></div>
-      <label class="pro" style="display:flex;gap:8px;font-weight:600"><input type="checkbox" name="livraisons" ${x.livraisons ? 'checked' : ''} style="width:auto"> J’accepte aussi des livraisons de repas entre deux courses</label>
-      <label style="display:flex;gap:8px;font-weight:600"><input type="checkbox" required style="width:auto"> <span id="certif"></span> J’accepte les <a href="${PROD_V1 ? 'conditions-livreurs.html' : 'cgu.html'}" target="_blank">conditions${PROD_V1 ? ' des livreurs et chauffeurs' : ''}</a>.</label>
-      <button class="btn btn-p">${ch ? 'Enregistrer' : 'Envoyer ma demande'}</button></form></div>`);
+      <label class="pro" style="display:flex;gap:8px;font-weight:600"><input type="checkbox" name="livraisons" ${x.livraisons ? 'checked' : ''} style="width:auto;flex:none"> <span>J’accepte aussi des livraisons de repas entre deux courses</span></label>
+      <label style="display:flex;gap:8px;font-weight:600"><input type="checkbox" required style="width:auto;flex:none"> <span><span id="certif"></span> J’accepte les <a href="${PROD_V1 ? 'conditions-livreurs.html' : 'cgu.html'}" target="_blank">conditions${PROD_V1 ? ' des livreurs et chauffeurs' : ''}</a>.</span></label>
+      <button class="btn btn-p">${ch ? 'Enregistrer' : CATALOGUE ? 'Envoyer ma candidature' : 'Envoyer ma demande'}</button></form></div>`);
   const f = $('#fCh');
   const maj = () => {
     const lv = f.type.value === 'livreur';
     document.querySelectorAll('#fCh .pro').forEach(e => { e.style.display = lv ? 'none' : ''; });
-    f.numero_carte.required = !lv; f.immatriculation.required = !lv; f.siret.required = lv;
+    f.numero_carte.required = !lv; f.immatriculation.required = !lv; f.siret.required = lv || CATALOGUE;
     $('#aideType').textContent = lv ? 'Livreur indépendant : statut déclaré (SIRET, par exemple micro-entreprise), assurance adaptée à la livraison. Pas de carte VTC nécessaire.' : 'Réservé aux chauffeurs professionnels : carte VTC ou licence de taxi, assurance transport de personnes à jour.';
     $('#certif').textContent = lv ? 'Je certifie avoir un statut déclaré et une assurance couvrant la livraison.' : 'Je certifie détenir une carte professionnelle valide et une assurance pour le transport de personnes.';
   };
@@ -490,7 +490,7 @@ function formChauffeur(ch) {
     ev.preventDefault(); const d = Object.fromEntries(new FormData(f)), lv = d.type === 'livreur';
     const l = { type: d.type, numero_carte: lv ? null : d.numero_carte.trim(), siret: d.siret.trim() || null, territoire: d.territoire, vehicule: d.vehicule.trim(), immatriculation: d.immatriculation.trim().toUpperCase() || null,
       couleur: d.couleur.trim() || null, categorie: lv ? 'eco' : d.categorie, places: lv ? 1 : +d.places, livraisons: lv || !!d.livraisons };
-    try { if (ch) await q(sb.from('chauffeurs').update(l).eq('id', moi.id)); else { await q(sb.from('chauffeurs').insert(l)); await accepterDocument('livreurs', 'chauffeur', moi.id); } toast(ch ? 'Enregistré.' : 'Demande envoyée, nous vous recontactons.'); aller('#/chauffeur'); }
+    try { if (ch) await q(sb.from('chauffeurs').update(l).eq('id', moi.id)); else { await q(sb.from('chauffeurs').insert(l)); await accepterDocument('livreurs', 'chauffeur', moi.id); } toast(ch ? 'Enregistré.' : CATALOGUE ? 'Candidature envoyée, nous vous recontactons.' : 'Demande envoyée, nous vous recontactons.'); aller('#/chauffeur'); }
     catch (err) { toast(erreur(err), true); }
   });
 }

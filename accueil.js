@@ -40,13 +40,13 @@ function situationsHtml() {
 }
 // l'autre public : ceux qui proposent leurs services. Chaque métier dit ce qu'il apporte ; le détail (commission, papiers) est sur l'écran d'inscription.
 function metiersHtml() {
-  const tous = PROFILS().slice(1).filter(x => x[3].startsWith('#')), tr = tous.find(x => x[3] === '#/transporteur'), ordre = ['#/chauffeur?livreur=1', '#/chauffeur', '#/pro/resto/nouveau', '#/pro/boutique/nouveau'];
+  const tous = PROFILS().slice(1).filter(x => x[3].startsWith('#')), tr = tous.find(x => x[3] === '#/transporteur'), ordre = ['#/chauffeur?livreur=1', '#/chauffeur', '#/candidature', '#/pro/resto/nouveau', '#/pro/boutique/nouveau'];
   const l = [...tr ? [[ICO.camion, 'Je transporte ou je déménage', 'Meubles, matériel, déménagements : vous répondez par un devis.', '#/transporteur?service=demenagement', tr[4]],
     ...TRANSPORT >= 2 ? [[ICO.outils, 'Je monte et j’installe', 'Meubles, cuisines, TV au mur. Pas besoin de licence de transport.', '#/transporteur?service=amenagement', tr[4]], [ICO.taxi, 'Je déplace des véhicules', 'Sur plateau, ou comme convoyeur au volant.', '#/transporteur?service=vehicule', tr[4]]] : []] : [],
     ...tous.filter(x => x !== tr).sort((a, b) => ordre.indexOf(a[3]) - ordre.indexOf(b[3]))];
-  return `<p class="ac-m-intro">L’inscription est gratuite, le client vous paie directement, et Woolib prend une commission seulement sur ce qui est fait.</p>${cartesProfils(l)}
-    <section class="ac-bloc ac-com"><h2>Comment ça marche pour vous</h2><ol><li><b>Vous vous inscrivez</b><span>Votre activité, votre SIRET, votre zone. Cinq minutes.</span></li><li><b>Nous vérifions</b><span>Vous recevez une notification dès que votre compte est ouvert.</span></li>
-      <li><b>Les demandes arrivent sur votre téléphone</b><span>Vous acceptez celles qui vous conviennent, vous êtes payé par le client.</span></li></ol></section>
+  return `<p class="ac-m-intro">${CATALOGUE ? 'Vous candidatez, nous vous répondons. Vous restez indépendant et vous êtes payé à la course ou à la livraison : vous voyez le montant avant d’accepter.' : 'L’inscription est gratuite, le client vous paie directement, et Woolib prend une commission seulement sur ce qui est fait.'}</p>${cartesProfils(l)}
+    <section class="ac-bloc ac-com"><h2>Comment ça marche pour vous</h2><ol><li><b>${CATALOGUE ? 'Vous candidatez' : 'Vous vous inscrivez'}</b><span>Votre activité, votre SIRET, votre zone. Cinq minutes.</span></li><li><b>${CATALOGUE ? 'Nous choisissons et nous vérifions' : 'Nous vérifions'}</b><span>Vous recevez une notification dès que votre compte est ouvert.</span></li>
+      <li><b>Les demandes arrivent sur votre téléphone</b><span>Vous acceptez celles qui vous conviennent${CATALOGUE ? '. Chacune est payée' : ', vous êtes payé par le client'}.</span></li></ol></section>
     <p class="ac-m-plus"><a href="#/pros">Voir tous les métiers et les commissions</a></p>`;
 }
 
@@ -89,7 +89,7 @@ function majLivrer() { const x = lireLivrerA(), b = $('#acLivrer b'); if (b) b.t
 // carrousel « À la une » : de vrais restaurants ouverts, avec leur photo (jamais une offre inventée) ; rien à montrer = le bloc disparaît
 async function blocUne(terr, dep) {
   const l = await q(sb.from('restaurants').select('*').in('statut', ['publie', 'pause']).eq('territoire', terr).order('ouvert', { ascending: false }).order('created_at', { ascending: false }).limit(40)).catch(() => []);
-  await dep;
+  await dep; if (CATALOGUE) return uneCatalogue(l.filter(x => x.statut === 'publie' && etatOuverture(x).ouvert));
   const z = $('#acUne'); if (!z) return;
   const vedettes = l.filter(x => !estBoutique(x) && x.photo && etatOuverture(x).ouvert).slice(0, 6);
   if (!vedettes.length) return z.remove();
@@ -109,6 +109,14 @@ async function blocUne(terr, dep) {
   }); }, { passive: true });
 }
 
+// catalogue unique : des articles disponibles maintenant, avec leur photo, jamais des établissements
+async function uneCatalogue(ouverts) {
+  const l = !ouverts.length || !modOn('maison') ? [] : (await q(sb.from('plats').select('*').in('restaurant_id', ouverts.map(r => r.id)).eq('dispo', true).not('photo', 'is', null).order('ordre').limit(60)).catch(() => [])).filter(p => p.stock !== 0 && !p.majeur).slice(0, 8);
+  const z = $('#acUne'); if (!z) return; if (!l.length) return z.remove();
+  z.removeAttribute('aria-busy'); const r = id => ouverts.find(x => x.id === id);
+  z.innerHTML = `<div class="ac-t"><h2>À commander maintenant</h2><a href="#/manger">Tout le catalogue</a></div><div class="defile plats-defile">${l.map(p => { const k = UIF.rayon(p.categorie); return `<a class="plat-c" href="#/resto/${p.restaurant_id}?plat=${p.id}"><div class="art-img t-food" data-ic="${k}">${UIF.img(p.photo, k, 340, 255)}</div><b>${esc(p.nom)}</b><small>Préparé par ${esc(r(p.restaurant_id)?.nom || '')}</small><span class="art-bas"><span class="prix">${eur(p.prix)}</span></span></a>`; }).join('')}</div>`;
+}
+
 // « Commander à nouveau » : les dernières commandes réellement livrées, un restaurant par carte
 async function blocEncore(dep) {
   const l = await q(sb.from('commandes').select('id, restaurant_id, total, restaurants(nom, genre, photo), commande_lignes(nom, quantite)').eq('client_id', moi.id).in('statut', ['livree', 'retiree']).order('created_at', { ascending: false }).limit(12)).catch(() => []);
@@ -119,7 +127,7 @@ async function blocEncore(dep) {
   z.removeAttribute('aria-busy');
   z.innerHTML = `<div class="ac-t"><h2>Commander à nouveau</h2><a href="#/activite">Tout voir</a></div><div class="ac-encores">${choix.map(c => { const k = UIF.cuisine(c.restaurants.cuisine);
     return `<div class="ac-encore"><span class="ac-e-img ph-w t-food" data-ic="${k}">${UIF.img(c.restaurants.photo, k, 128, 128)}</span>
-      <span class="ac-e-t"><b>${esc(c.restaurants.nom)}</b><small>${esc(c.commande_lignes.slice(0, 2).map(x => (x.quantite > 1 ? x.quantite + ' × ' : '') + x.nom).join(', '))} · ${eur(c.total)}</small></span>
+      <span class="ac-e-t"><b>${CATALOGUE ? 'Votre dernière commande' : esc(c.restaurants.nom)}</b><small>${esc(c.commande_lignes.slice(0, 2).map(x => (x.quantite > 1 ? x.quantite + ' × ' : '') + x.nom).join(', '))} · ${eur(c.total)}</small></span>
       <button type="button" class="btn btn-p btn-s" data-encore="${c.id}" data-resto="${c.restaurant_id}">Recommander</button></div>`; }).join('')}</div>`;
 }
 
@@ -141,7 +149,7 @@ APP.pages[''] = async () => {
     ${moi ? '' : `<section class="ac-bloc ac-com" aria-labelledby="acComT"><h2 id="acComT">Comment ça marche</h2><ol>
       <li><b>Choisissez</b><span>Un plat, un trajet ou une livraison, près de chez vous.</span></li>
       <li><b>Voyez le prix avant de valider</b><span>Le montant s’affiche avant que vous confirmiez.</span></li>
-      <li><b>Suivez jusqu’au bout</b><span>L’avancement s’affiche en direct. Les restaurants, chauffeurs et livreurs sont vérifiés avant d’être acceptés.</span></li></ol></section>`}
+      <li><b>Suivez jusqu’au bout</b><span>L’avancement s’affiche en direct. Les cuisines, chauffeurs et livreurs sont vérifiés avant d’être acceptés.</span></li></ol></section>`}
     <section class="ac-bloc" id="acUne" aria-busy="true" aria-label="À la une"><span class="sq ac-sq-t"></span><span class="sq ac-sq-une"></span></section>
     ${moi ? '<section class="ac-bloc" id="acEncore" aria-busy="true" aria-label="Commander à nouveau"><span class="sq ac-sq-t"></span><span class="sq ac-sq-l"></span></section>' : ''}
     <div class="ac-duo ac-bloc"><div id="acAmis"></div><div id="acProche"></div></div>

@@ -1,9 +1,9 @@
 # Woolib
 
-> Application web (Martinique, Antilles, Guyane, La Réunion et ailleurs) qui met en relation des particuliers avec des professionnels indépendants vérifiés : restaurants, commerces, VTC, taxis, livreurs, transporteurs et déménageurs. Édité par IloTech. Adresse : https://woolib.ilo-tech.com/
+> Application web (Martinique, Antilles, Guyane, La Réunion et ailleurs) qui met en relation des particuliers avec des professionnels indépendants vérifiés : cuisines partenaires, VTC, taxis, livreurs, transporteurs et déménageurs. Édité par IloTech. Adresse : https://woolib.ilo-tech.com/
 
 ## Ce que l’on peut faire
-- Manger : commander un repas, en livraison ou à emporter.
+- Manger : commander dans le catalogue Woolib (repas, boissons, desserts), en livraison ou à emporter. Chaque article indique qui l’a préparé.
 - Se déplacer : demander un VTC ou un taxi, maintenant ou à l’avance, avec un prix estimé avant de réserver.
 - Transporter : envoyer un colis (prix calculé avant l’envoi), faire transporter un meuble ou du matériel, déménager (devis de professionnels). Faire monter un meuble, faire déplacer un véhicule (devis).
 - S’orienter : GPS avec alertes route partagées.
@@ -12,7 +12,7 @@
 - Woolib n’est ni restaurateur, ni transporteur : le client paie directement le professionnel.
 - Publier une demande de transport est gratuit et sans engagement ; le devis accepté ne change plus.
 - L’offre dépend des professionnels inscrits dans chaque commune.
-- L’inscription des professionnels est gratuite ; une commission est affichée avant l’inscription.
+- Les professionnels candidatent gratuitement et sont choisis par Woolib ; ils restent indépendants, payés à la course ou à la vente. La commission est affichée avant la candidature.
 
 ## Pages
 - [Faire déplacer une voiture ou un deux-roues en Martinique](https://woolib.ilo-tech.com/convoyage-depannage-voiture-martinique.html) : Voiture en panne, véhicule acheté loin de chez vous, scooter à déplacer : demandez un plateau ou un convoyeur et recevez des devis, en Martinique.

@@ -315,7 +315,9 @@ const pageMarche = async marche => {
   if (com && !p.q && !p.rayon) afficherBoutiqueAccueil(terr).catch(() => {});   // la boutique ouverte la plus proche, en vitrine
   afficherEnCours('commandes').catch(() => {});
 };
-APP.pages.manger = async () => {   // anciennes adresses « #/manger?vue=commerces… » : la rubrique Commerce, sans étape dans l'historique
+APP.pages.manger = async () => {
+  await chargerRegistre(); if (CATALOGUE) return pageCatalogue();
+    // anciennes adresses « #/manger?vue=commerces… » : la rubrique Commerce, sans étape dans l'historique
   const p = param(); if (p.vue === 'commerces') { const u = new URLSearchParams(Object.entries(p).filter(([k, v]) => v && k !== 'vue')); return rediriger('#/commerce' + (u.toString() ? '?' + u : '')); }
   // mode lancement (lancement.sql) : la partie fermée montre « Bientôt sur Woolib » ; sans « restaurants », Food s'ouvre sur la cuisine de Woolib Maison
   if (await lancementPret()) {
@@ -325,7 +327,7 @@ APP.pages.manger = async () => {   // anciennes adresses « #/manger?vue=commerc
   }
   return pageMarche('food');
 };
-APP.pages.commerce = async () => { if (await lancementPret() && !modOn('commerce')) return pageBientot('commerce'); return pageMarche('commerce'); };
+APP.pages.commerce = async () => { await chargerRegistre(); if (CATALOGUE) return rediriger('#/manger'); if (await lancementPret() && !modOn('commerce')) return pageBientot('commerce'); return pageMarche('commerce'); };
 // heure écrite à la française : « 22 h », « 11 h 30 », « minuit »
 const hFr = t => t === '24:00' || t === '00:00' ? 'minuit' : t.replace(/^0?(\d{1,2}):(\d{2})$/, (_, h, m) => `${h} h${m === '00' ? '' : ' ' + m}`);
 // carte d'un restaurant ou d'un commerce dans une liste (maquette 23/11) : photo 16:9 avec le badge « délai · frais » dessus, nom et note, puis « Ouvert · cuisine · ville »
@@ -355,7 +357,8 @@ APP.pages.resto = async id => {
   const parCat0 = [...Object.keys(CATS), ...Object.keys(LIB_CAT).filter(k => !CATS[k])].map(c => [c, plats.filter(p => p.categorie === c && !jour.includes(p))]).filter(([, l]) => l.length);
   const parCat = jour.length ? [['jour', jour], ...parCat0] : parCat0;
   const horairesSem = r.horaires_sem && Object.keys(r.horaires_sem).length;
-  document.title = `${r.nom} — Woolib`;
+  document.title = CATALOGUE ? 'Catalogue — Woolib' : `${r.nom} — Woolib`;
+  const parQui = `Préparé${r.maison ? '' : ' et vendu'} par <b>${esc(r.cuisinier && r.cuisinier !== 'Woolib' ? r.cuisinier : r.nom)}</b>`;   // catalogue unique : le client sait toujours qui prépare
   const nomCat = c => c === 'jour' ? 'Plat du jour' : (CATS[c] || LIB_CAT[c] || '').replace(/^\S+\s/, '');   // l'emoji du rayon reste dans l'administration
   const note = n[0];
   const icR = bq ? 'sac' : UIF.cuisine(r.cuisine);
@@ -374,23 +377,24 @@ APP.pages.resto = async id => {
       ${!p.dispo || !commandable ? '' : aOptions(p) ? `<div class="qte ${nb ? '' : 'zero'}" data-opt="${p.id}"><output>${nb || ''}</output><button type="button" data-choisir="${p.id}" aria-label="Choisir ${esc(p.nom)}">+</button></div>`
         : `<div class="qte ${nb ? '' : 'zero'}" data-plat="${p.id}"><button type="button" data-d="-1" aria-label="Retirer un ${esc(p.nom)}">−</button><output>${nb}</output><button type="button" data-d="1" aria-label="Ajouter ${esc(p.nom)}">+</button></div>`}</div></div>`; };
   vue(`<div class="wrap page-resto"><div class="fiche fiche-d">
-    <div class="resto-c"><div class="resto-hero ph-w ${bq ? 't-com' : 't-food'}" data-ic="${icR}">${UIF.img(r.photo, icR, 800, 450, true)}
+    <div class="resto-c">${CATALOGUE ? `<div class="cat-tete"><button type="button" class="rond" id="retourResto" aria-label="Retour au catalogue">${ICO.retour}</button><div><h1>Catalogue Woolib</h1><p class="muted">${parQui} · ${esc(r.commune)}</p></div><button type="button" id="fav" hidden></button></div>
+      <p class="petit muted cat-note">Tout ce que vous ajoutez ici arrive dans la même livraison.</p>` : `<div class="resto-hero ph-w ${bq ? 't-com' : 't-food'}" data-ic="${icR}">${UIF.img(r.photo, icR, 800, 450, true)}
         <button type="button" class="rond retour-flottant" id="retourResto" aria-label="Retour">${ICO.retour}</button>
         <button type="button" class="rond" id="fav" aria-pressed="false" aria-label="Ajouter aux favoris">${ICO.coeur}</button></div>
-      <div class="resto-tete"><h1>${esc(r.nom)}</h1><p class="muted">${estMaison(r) ? `Cuisiné par <b>${esc(r.cuisinier || r.nom)}</b> · ` : ''}${esc(CUISINES[r.cuisine]?.[1] || '')} · ${esc(r.commune)}${r.adresse ? ', ' + esc(r.adresse) : ''}</p></div>
+      <div class="resto-tete"><h1>${esc(r.nom)}</h1><p class="muted">${estMaison(r) ? `Cuisiné par <b>${esc(r.cuisinier || r.nom)}</b> · ` : ''}${esc(CUISINES[r.cuisine]?.[1] || '')} · ${esc(r.commune)}${r.adresse ? ', ' + esc(r.adresse) : ''}</p></div>`}
       <div class="puces-info">${infos.slice(0, iEtat + 1).map(([c, t]) => `<span class="pi ${c}">${c === 'ok' ? ICO.coche : ''}${esc(t)}</span>`).join('')}</div>${infos.length > iEtat + 1 ? `<div class="puces-info pi-2">${infos.slice(iEtat + 1).map(([c, t]) => `<span class="pi ${c}">${esc(t)}</span>`).join('')}</div>` : ''}
       ${!horairesSem && r.horaires ? `<p class="muted petit">Horaires : ${esc(r.horaires)}</p>` : ''}
-      ${r.description ? `<p class="resto-desc">${esc(r.description)}</p>` : ''}
+      ${r.description && !CATALOGUE ? `<p class="resto-desc">${esc(r.description)}</p>` : ''}
       ${horairesSem ? `<details class="horaires-d"><summary>Horaires de la semaine</summary><div>${SEMAINE.map(j => `<span>${JOURS[j]}</span><b>${r.horaires_sem[j]?.length ? esc(r.horaires_sem[j].map(([a, b]) => `${hFr(a)} – ${hFr(b)}`).join(', ')) : 'Fermé'}</b>`).join('')}</div></details>` : ''}
       ${parCat.length > 1 ? `<nav class="onglets-cat onglets-s" aria-label="${bq ? 'Rayons' : 'Catégories de la carte'}">${parCat.map(([c], i) => `<button type="button" data-saut="${c}" class="${i ? '' : 'on'}">${esc(nomCat(c))}</button>`).join('')}</nav>` : ''}
       ${parCat.length ? parCat.map(([c, l]) => `<h2 class="cat-t" id="cat-${c}">${esc(nomCat(c))}</h2>${bq ? `<div class="rayon">${l.map(p => carteArticle(p, nbPlat(p.id), commandable)).join('')}</div>` : `<div class="plats-l">${l.map(ligneP).join('')}</div>`}`).join('')
         : `<div class="vide-etat"><p>${bq ? 'Les articles arrivent bientôt.' : 'La carte arrive bientôt.'}</p></div>`}
       ${bq && plats.some(p => p.majeur) ? `<p class="petit muted">${MODERATION}${alcoolV2() ? (r.permis_nuit ? ' Permis de vente de nuit déclaré : alcool vendu pendant les heures d’ouverture.' : ` Alcool vendu ${textePlage(r.territoire)}.`)
         + (r.licence_alcool ? ` Licence n° ${esc(r.licence_alcool)}, déclarée par le vendeur.` : '') : ''}</p>` : ''}
-      <p class="petit" style="margin-top:22px"><button type="button" class="lien" data-signaler="restaurant" data-id="${r.id}" data-univers="food" data-nom="${bq ? 'ce commerce' : 'ce restaurant'}">Signaler ${bq ? 'ce commerce' : 'ce restaurant'}</button></p>
+      <p class="petit" style="margin-top:22px"><button type="button" class="lien" data-signaler="restaurant" data-id="${r.id}" data-univers="food" data-nom="${CATALOGUE ? 'ces articles' : bq ? 'ce commerce' : 'ce restaurant'}">Signaler ${CATALOGUE ? 'un problème' : bq ? 'ce commerce' : 'ce restaurant'}</button></p>
     </div>
     <aside id="panneauCmd" aria-label="Mon panier"><div class="panier colle" id="panier"><div class="panier-t"><h2>Mon panier</h2>
-      <button type="button" class="btn btn-s fermer-panier" data-fermer-panier>Retour à la carte</button></div><div id="lignes"></div>
+      <button type="button" class="btn btn-s fermer-panier" data-fermer-panier>${CATALOGUE ? 'Retour au catalogue' : 'Retour à la carte'}</button></div><div id="lignes"></div>
       ${r.livraison && r.emporter ? `<div class="seg" role="group" aria-label="Livraison ou retrait"><button type="button" data-mode="livraison">Livraison</button><button type="button" data-mode="emporter">À emporter</button></div>` : `<p class="petit muted">${r.livraison ? 'Livraison uniquement' : 'À emporter uniquement'}</p>`}
       <form class="f fd-pay" id="fCmd"><h3 class="fd-s"><i>1</i>${bq ? 'Livraison ou retrait' : 'Où et quand'}</h3><div id="adresse" class="carte-adr"></div><div id="procheZone" class="proche" hidden></div>
         <label id="telVous">Téléphone<input name="telephone" type="tel" required pattern="[0-9 +]{6,20}" value="${esc(contact?.telephone || '')}" autocomplete="tel"></label>
@@ -399,11 +403,11 @@ APP.pages.resto = async id => {
         <details class="plus-options ligne-depl" ${programmable ? 'open' : ''}><summary>Code promo, message, programmer</summary>
           <label>Quand ?<select name="quand">${programmable ? '' : '<option value="">Dès que possible</option>'}<option value="plus">Programmer pour plus tard</option></select></label><div id="heureCmd"></div>
           <div style="display:flex;gap:6px;align-items:flex-end"><label style="flex:1">Code promo<input name="code" maxlength="20" autocomplete="off" style="text-transform:uppercase"></label><button type="button" class="btn btn-s" id="appliquer">Appliquer</button></div>
-          <label>Un mot pour le restaurant<input name="note" maxlength="500" placeholder="Sans piment, code du portail…"></label></details>
+          <label>Un mot pour ${CATALOGUE ? 'la cuisine' : 'le restaurant'}<input name="note" maxlength="500" placeholder="Sans piment, code du portail…"></label></details>
         <div id="alcoolHeure" role="status"></div><h3 class="fd-s"><i>3</i>Récapitulatif</h3><div id="totaux"></div>
-        <h3 class="fd-s"><i>2</i>Paiement</h3><p class="muted petit" style="margin:0">Allergènes : voir chaque ${bq ? 'article' : 'plat'} ; une question ? Contactez ${bq ? 'la boutique' : 'le restaurant'} avant de commander.</p>${PROD_V1 ? htmlPaiement('food', r.territoire, { virement: true, emporter: mode === 'emporter' }) : `<p class="muted petit" style="margin:0">${bq ? 'Paiement à la livraison ou au retrait (espèces ou carte, selon la boutique).' : 'Paiement au restaurant ou au livreur (espèces ou carte, selon le restaurant).'}</p>`}
+        <h3 class="fd-s"><i>2</i>Paiement</h3><p class="muted petit" style="margin:0">Allergènes : voir chaque ${bq ? 'article' : 'plat'} ; une question ? ${CATALOGUE ? 'Écrivez-nous sur WhatsApp' : `Contactez ${bq ? 'la boutique' : 'le restaurant'}`} avant de commander.</p>${PROD_V1 ? htmlPaiement('food', r.territoire, { virement: true, emporter: mode === 'emporter' }) : `<p class="muted petit" style="margin:0">${bq ? 'Paiement à la livraison ou au retrait (espèces ou carte, selon la boutique).' : 'Paiement au restaurant ou au livreur (espèces ou carte, selon le restaurant).'}</p>`}
         <p class="muted petit" style="margin:0">${bq ? 'Repas, glaces, produits frais et autres denrées périssables : pas de droit de rétractation (art. L221-28 du Code de la consommation). Autres articles : 14 jours, auprès de la boutique.' : 'Repas : pas de droit de rétractation (art. L221-28 du Code de la consommation).'} <a href="cgu.html" target="_blank" rel="noopener">Conditions</a></p>
-        <div class="pied-cmd"><p class="recap" id="recap"></p><p class="art-err" id="erreurCmd" role="alert" hidden></p><button class="btn btn-p" id="commander" ${commandable ? '' : 'disabled'}>${commandable ? (programmable ? 'Programmer ma commande' : 'Commander') : etat.enPause ? 'Cuisinier en pause' : 'Restaurant fermé'}</button></div></form></div></aside></div>
+        <div class="pied-cmd"><p class="recap" id="recap"></p><p class="art-err" id="erreurCmd" role="alert" hidden></p><button class="btn btn-p" id="commander" ${commandable ? '' : 'disabled'}>${commandable ? (programmable ? 'Programmer ma commande' : 'Commander') : etat.enPause ? 'Cuisinier en pause' : CATALOGUE ? 'Fermé pour le moment' : 'Restaurant fermé'}</button></div></form></div></aside></div>
     <button type="button" class="barre-panier" id="barrePanier" hidden></button><div class="voile-panier" id="voilePanier"></div></div>`);
   const adrAccueil = () => { try { const v = JSON.parse(localStorage.getItem('wl-livrer-a')); return v && v.terr === territoireActif() ? String(v.texte || '') : ''; } catch (e) { return ''; } };   // « Livrer à » de l'Accueil (clé et forme de accueil.js, lues seulement ; accueil.js n'exporte rien)
   let adrSaisie = null;
@@ -582,7 +586,7 @@ APP.pages.resto = async id => {
       }
       let enLigne = false; if (PROD_V1) { try { enLigne = await appliquerPaiement('commande', c.id, d); } catch (err) { toast(erreur(err), true); } }
       cart = {}; panier.ecrire(id, cart); oublier('resto'); oublier('acc-'); if (enLigne) return;
-      toast(`Commande envoyée à ${r.nom}. ${bq ? 'La boutique' : 'Le restaurant'} doit l’accepter : vous serez prévenu ici.`); aller('#/suivi/' + c.id);
+      toast(CATALOGUE ? 'Commande envoyée. Vous serez prévenu ici dès qu’elle est acceptée.' : `Commande envoyée à ${r.nom}. ${bq ? 'La boutique' : 'Le restaurant'} doit l’accepter : vous serez prévenu ici.`); aller('#/suivi/' + c.id);
     } catch (err) {
       const msg = erreur(err).replace(/^[A-Z_]{4,}\s+/, ''), x = lignesPanier().find(y => msg.includes(y.p.nom));   // l'erreur va sous l'article cité, sinon juste au-dessus du bouton
       erreurSous(x ? 'el-' + x.k : 'erreurCmd', msg); b.disabled = false; if (/stock|épuisé|PAUSE/i.test(err.message || '')) oublier('resto'); }
@@ -620,15 +624,15 @@ APP.pages.suivi = async id => {
     vue(`<div class="suivi-p">
       ${lv && !fini && lv.statut !== 'livree' ? '<div id="carteLv" class="suivi-carte" role="img" aria-label="Carte de la livraison"></div>' : ''}
       <div class="wrap suivi-corps"><a href="#/activite?f=repas" class="petit">← Mon activité</a>
-        <span class="px">Commande ${esc(c.id.slice(0, 6).toUpperCase())} · ${esc(jourHeure(c.created_at))}</span><h1>${esc(c.restaurants?.nom || '')}</h1>
+        <span class="px">Commande ${esc(c.id.slice(0, 6).toUpperCase())} · ${esc(jourHeure(c.created_at))}</span><h1>${CATALOGUE ? 'Votre commande Woolib' : esc(c.restaurants?.nom || '')}</h1>${CATALOGUE && c.restaurants ? `<p class="muted petit" style="margin:0">Préparée par ${esc(c.restaurants.nom)}</p>` : ''}
         ${PROCHE && c.pour_proche ? blocProche(c) : ''}
-        ${fini ? `<div class="verdict ko"><big>${c.statut === 'refusee' ? '😕' : '❌'}</big>Commande ${c.statut === 'refusee' ? 'refusée par le restaurant' : 'annulée'}</div>`
-          : `<p class="suivi-grand" aria-live="polite">${grand}</p>${minPrevues > 0 ? `<p class="muted petit" style="margin:-6px 0 10px">Délai annoncé par ${esc(c.restaurants?.nom || 'le restaurant')} : ${c.restaurants.delai_min} min.</p>` : ''}
+        ${fini ? `<div class="verdict ko"><big>${c.statut === 'refusee' ? '😕' : '❌'}</big>Commande ${c.statut === 'refusee' ? (CATALOGUE ? 'refusée : elle ne peut pas être préparée' : 'refusée par le restaurant') : 'annulée'}</div>`
+          : `<p class="suivi-grand" aria-live="polite">${grand}</p>${minPrevues > 0 ? `<p class="muted petit" style="margin:-6px 0 10px">Délai annoncé${CATALOGUE ? '' : ` par ${esc(c.restaurants?.nom || 'le restaurant')}`} : ${c.restaurants.delai_min} min.</p>` : ''}
             <ol class="frise frise-5" aria-label="Étapes de la commande" style="--fait:${iF}">${FRISE.map(([, t, ic], i) => `<li class="${i < iF || (i === iF && iF === 4) ? 'faite' : i === iF ? 'actuelle' : ''}" ${i === iF ? 'aria-current="step"' : ''}><span class="f-pt">${i < iF || (i === iF && iF === 4) ? '✓' : i === iF ? UIF.ic(ic, 16) : ''}</span><span class="f-t">${t}</span></li>`).join('')}</ol>`}
         ${lv && !fini && lv.statut !== 'livree' ? `<div class="livreur-c">
-          ${lv.livreur ? `<span class="liv-av" aria-hidden="true">${esc((lv.livreur.prenom || 'L')[0].toUpperCase())}</span><div class="liv-t"><b>${esc(lv.livreur.prenom || 'Votre livreur')}</b><small>${esc(lv.livreur.vehicule)}${lv.livreur.couleur ? ' ' + esc(lv.livreur.couleur) : ''} · ${{ acceptee: 'part chercher votre commande', au_restaurant: 'est au restaurant', recuperee: 'est en route vers vous' }[lv.statut] || ''}${lvActive && lv.livreur.lat == null ? ' · position pas encore partagée' : ''}</small></div>
+          ${lv.livreur ? `<span class="liv-av" aria-hidden="true">${esc((lv.livreur.prenom || 'L')[0].toUpperCase())}</span><div class="liv-t"><b>${esc(lv.livreur.prenom || 'Votre livreur')}</b><small>${esc(lv.livreur.vehicule)}${lv.livreur.couleur ? ' ' + esc(lv.livreur.couleur) : ''} · ${{ acceptee: 'part chercher votre commande', au_restaurant: 'récupère votre commande', recuperee: 'est en route vers vous' }[lv.statut] || ''}${lvActive && lv.livreur.lat == null ? ' · position pas encore partagée' : ''}</small></div>
             ${tel ? `<div class="liv-b"><a class="btn btn-sec btn-s" href="tel:${esc(tel)}">Appeler</a><a class="btn btn-sec btn-s" href="${wa(tel, 'Bonjour, je suis le client de la commande ' + c.id.slice(0, 6).toUpperCase() + ' sur Woolib.')}" target="_blank" rel="noopener">Message</a></div>` : ''}`
-            : '<div class="liv-t"><b>Nous cherchons un livreur près du restaurant…</b></div>'}</div>
+            : '<div class="liv-t"><b>Nous cherchons un livreur…</b></div>'}</div>
           ${lv.code ? `<div class="code-c"><span>Code à donner au livreur à la remise</span><b class="code-remise">${esc(lv.code)}</b></div>` : ''}` : ''}
         ${lv && !fini ? `<div class="preuve-bloc" data-preuve="livraison" data-id="${lv.id}" data-role="client" data-statut="${lv.statut}"></div>` : ''}
         <div class="panneau suivi-recap"><h2 class="px" style="margin:0 0 4px">Votre commande</h2>${c.commande_lignes.map(l => `<div class="ligne-panier"><span class="lp-t"><b>${l.quantite} × ${esc(l.nom)}</b>${l.options ? `<small>${esc(l.options)}</small>` : ''}<span class="lp-p">${eur(l.prix * l.quantite)}</span></span></div>`).join('')}
@@ -637,7 +641,7 @@ APP.pages.suivi = async id => {
           ${Number(c.pourboire) ? `<div class="muted" style="display:flex;justify-content:space-between"><span>Pourboire du livreur</span><span>${eur(c.pourboire)}</span></div>` : ''}
           ${c.pour_heure ? `<p class="petit"><b>Programmée pour ${esc(jourHeure(c.pour_heure))}</b></p>` : ''}${c.majeur ? '<p class="petit"><b>Pièce d’identité demandée à la remise.</b></p>' : ''}<div class="total-p">Total ${eur(c.total)}</div>
           <p class="muted petit">${liv ? `Livraison : ${esc(c.adresse)}, ${esc(c.commune)}` : `À retirer : ${esc(c.restaurants?.adresse || c.restaurants?.commune || '')}`} · ${PROD_V1 ? esc(libellePaiement(c, liv ? 'à la livraison' : 'sur place')) + ` (${eur(c.total)})` : lv ? `paiement au livreur à la livraison (${eur(c.total)})` : 'paiement sur place'}</p>${PROD_V1 ? boutonPayer('commande', c) : ''}</div>
-        <div class="actions">${tel && lv && !fini && lv.statut !== 'livree' ? `<a class="btn btn-p" href="tel:${esc(tel)}">Contacter le livreur</a>` : ''}${c.restaurants?.telephone ? `<a class="btn btn-sec btn-wa" href="${wa(c.restaurants.telephone, 'Bonjour, à propos de ma commande ' + c.id.slice(0, 6).toUpperCase() + ' sur Woolib.')}" target="_blank" rel="noopener">WhatsApp au restaurant</a>` : ''}
+        <div class="actions">${tel && lv && !fini && lv.statut !== 'livree' ? `<a class="btn btn-p" href="tel:${esc(tel)}">Contacter le livreur</a>` : ''}${CATALOGUE || c.restaurants?.telephone ? `<a class="btn btn-sec btn-wa" href="${wa(CATALOGUE ? WA : c.restaurants.telephone, 'Bonjour, à propos de ma commande ' + c.id.slice(0, 6).toUpperCase() + ' sur Woolib.')}" target="_blank" rel="noopener">${CATALOGUE ? 'Une question ? WhatsApp' : 'WhatsApp au restaurant'}</a>` : ''}
           ${c.statut === 'envoyee' ? '<button class="btn btn-s btn-ko" id="annuler">Annuler</button>' : ''}
           <a class="btn btn-s" href="#/assistance?sujet=commande&id=${c.id}">Un problème ?</a><button type="button" class="btn btn-s" data-signaler="commande" data-id="${c.id}" data-univers="food" data-nom="cette commande">Signaler</button></div>
       ${['livree', 'retiree'].includes(c.statut) && !avis.length ? `<form class="f panneau" id="fAvis" style="margin-top:18px"><h2 style="margin:0">C’était bon ?</h2><label>Note<select name="note">${[5, 4, 3, 2, 1].map(n => `<option value="${n}">${'★'.repeat(n)}${'☆'.repeat(5 - n)}</option>`).join('')}</select></label>
@@ -647,7 +651,7 @@ APP.pages.suivi = async id => {
     if ($('#carteLv')) {   // carte : restaurant, domicile, livreur
       try {
         L = L || await chargerCarte();
-        const pts = [[lv.retrait, 'bol', 'Restaurant'], [lv.depot, 'pin', 'Chez vous'], [lvActive && lv.livreur?.lat != null ? [lv.livreur.lat, lv.livreur.lng] : null, 'moto', 'Livreur']]
+        const pts = [[lv.retrait, 'bol', CATALOGUE ? 'Préparation' : 'Restaurant'], [lv.depot, 'pin', 'Chez vous'], [lvActive && lv.livreur?.lat != null ? [lv.livreur.lat, lv.livreur.lng] : null, 'moto', 'Livreur']]
           .filter(([p]) => p && p[0] != null).map(([p, e, t]) => L.marker(p, { icon: L.divIcon({ html: `<span class="mk-s">${UIF.ic(e, 20)}</span>`, className: '', iconSize: [36, 36], iconAnchor: [18, 18] }) }).bindTooltip(t));
         if (pts.length) { const carte = fondCarte(L, $('#carteLv'), pts[0].getLatLng(), 13); pts.forEach(m => m.addTo(carte)); if (pts.length > 1) carte.fitBounds(L.featureGroup(pts).getBounds().pad(0.3)); }
         else $('#carteLv').remove();

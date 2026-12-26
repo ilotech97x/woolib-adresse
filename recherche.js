@@ -34,7 +34,7 @@ function comprendre(texte, terr) {
     ajout(`#/bouger?vers=${encodeURIComponent(vers)}`, ICO.bouger, commune ? `Aller ${aCommune(commune)}` : `Aller à « ${vers} »`, 'Taxi ou VTC, prix estimé', true);
   } else if (commune) {
     if (universOuvert('move', terr)) ajout(`#/bouger?vers=${encodeURIComponent(commune)}`, ICO.bouger, `Aller ${aCommune(commune)}`, 'Taxi ou VTC, prix estimé', true);
-    if (universOuvert('food', terr)) ajout(`#/manger?commune=${encodeURIComponent(commune)}`, ICO.manger, `Manger ${aCommune(commune)}`, 'Restaurants et commerces qui y sont ou y livrent');
+    if (universOuvert('food', terr)) ajout(`#/manger?commune=${encodeURIComponent(commune)}`, ICO.manger, `Manger ${aCommune(commune)}`, CATALOGUE ? 'Ce qui se livre ou se retire ici' : 'Restaurants et commerces qui y sont ou y livrent');
   }
   if (/\b(d[ée]m[ée]nag|meuble|canap[ée]|frigo|matelas|armoire|camion|fourgon|transporteur|palette|mat[ée]riaux|livrer)/.test(t)) {
     const ty = /d[ée]m[ée]nag/.test(t) ? ['demenagement', ICO.camion, 'Déménager', 'Devis gratuits de déménageurs vérifiés'] : /palette|mat[ée]riaux/.test(t) ? ['materiel', ICO.materiel, 'Faire transporter du matériel', 'Devis gratuit'] : /meuble|canap[ée]|frigo|matelas|armoire/.test(t) ? ['meuble', ICO.canape, 'Faire transporter un meuble', 'Devis gratuit'] : null;
@@ -42,13 +42,13 @@ function comprendre(texte, terr) {
   }
   if (TRANSPORT >= 2 && /\b(monter|montage|monteur|fixer|installer|am[ée]nag|bricol|cuisine a monter|porter|d[ée]monter)/.test(t)) ajout('#/transport/nouveau?type=amenagement', ICO.outils, 'Monter ou installer', 'Meuble, cuisine, TV au mur : devis gratuit', true);
   if (TRANSPORT >= 2 && /\b(voiture|auto|moto|scooter|bateau|jet ski|remorque|d[ée]panneuse|remorquage|plateau|convoy|convoi|panne|engin)/.test(t)) ajout('#/transport/nouveau?type=vehicule', ICO.taxi, 'Faire déplacer un véhicule', 'Sur plateau ou conduit : devis gratuit', true);
-  if (/\b(devenir|travailler|emploi|gagner|inscription pro|livreur|partenaire)\b/.test(t)) ajout('#/?pour=pro', ICO.pro, 'Proposer mes services', 'Livreur, chauffeur, transporteur, restaurant…');
+  if (/\b(devenir|travailler|emploi|gagner|inscription pro|livreur|partenaire)\b/.test(t)) ajout('#/?pour=pro', ICO.pro, 'Proposer mes services', 'Livreur, chauffeur, transporteur, cuisine…');
   if (/\b(colis|paquet|enveloppe|coursier|document)/.test(t) || /^envoyer\b/.test(t)) ajout('#/express', ICO.colis, 'Envoyer un colis', 'Un livreur vérifié le récupère et le remet', true);
   // 03/12 : plus de « covoiturage » ni de « stop » dans la recherche (retirés de l’interface).
   if (/\b(taxi|taxis|vtc|chauffeur|aeroport)\b/.test(t)) ajout('#/bouger', ICO.taxi, 'Taxi ou VTC', 'Chauffeurs professionnels vérifiés, prix estimé', true);
   if (/\b(gps|itineraire|guidage|bouchon|bouchons|accident|route)\b/.test(t)) ajout('#/gps', ICO.gps, 'GPS et alertes route', 'Itinéraire, guidage à la voix, alertes');
-  Object.entries(MOTS_CUISINE).forEach(([k, m]) => { if (contientMot(t, m)) ajout(`#/manger?cuisine=${k}`, ICO.manger, `Manger : ${CUISINES[k][1].toLowerCase()}`, 'Les restaurants de cette cuisine', true); });
-  if (BOUTIQUES) Object.entries(MOTS_RAYON).forEach(([k, m]) => { if (contientMot(t, m)) ajout(`#/commerce?rayon=${k}`, ICO.commerce, `Commerces : ${RAYONS_FILTRE.find(x => x[0] === k)[1].toLowerCase()}`, 'Retrait ou livraison', true); });
+  Object.entries(MOTS_CUISINE).forEach(([k, m]) => { if (contientMot(t, m)) CATALOGUE ? ajout(`#/manger?q=${encodeURIComponent(CUISINES[k][1])}`, ICO.manger, `Manger : ${CUISINES[k][1].toLowerCase()}`, 'Dans le catalogue Woolib') : ajout(`#/manger?cuisine=${k}`, ICO.manger, `Manger : ${CUISINES[k][1].toLowerCase()}`, 'Les restaurants de cette cuisine', true); });
+  if (BOUTIQUES && !CATALOGUE) Object.entries(MOTS_RAYON).forEach(([k, m]) => { if (contientMot(t, m)) ajout(`#/commerce?rayon=${k}`, ICO.commerce, `Commerces : ${RAYONS_FILTRE.find(x => x[0] === k)[1].toLowerCase()}`, 'Retrait ou livraison', true); });
   if (/\b(restaurant|restaurants|resto|manger|faim|repas|dejeuner|diner|livraison)\b/.test(t)) ajout('#/manger', ICO.manger, 'Commander à manger', 'Livré ou à emporter');
   if (/\b(anniversaire|mariage|bapteme|communion|fete|organiser)\b/.test(t)) ajout('#/projets', ICO.calendrier, 'Organiser un événement', 'La liste, le budget, les prestataires');
   const ext = c => (REGISTRE || REPLI).find(u => u.code === c && u.statut === 'externe' && u.lien);
@@ -74,7 +74,7 @@ APP.pages.recherche = async () => {
   const terr = territoireActif(), depart = param().q || '';
   vue(`<div class="wrap page-recherche"><h1 class="cache-visuel">Rechercher dans Woolib</h1>
     <form class="rch-champ" id="fRecherche" role="search"><label for="q" class="cache-visuel">Rechercher dans Woolib</label>${ICO.recherche}
-      <input id="q" name="q" type="search" value="${esc(depart)}" placeholder="Pizza, épicerie, aller au Lamentin…" autocomplete="off" enterkeyhint="search" maxlength="80">
+      <input id="q" name="q" type="search" value="${esc(depart)}" placeholder="Pizza, jus, aller au Lamentin…" autocomplete="off" enterkeyhint="search" maxlength="80">
       <button type="button" class="rch-effacer" id="effacer" aria-label="Effacer la recherche" ${depart ? '' : 'hidden'}>${ICO.croix}</button></form>
     <p class="cache-visuel" id="annonce" aria-live="polite"></p><div id="resultats"></div></div>`);
   const champ = $('#q'), zone = $('#resultats');
@@ -84,14 +84,14 @@ APP.pages.recherche = async () => {
   const ligneResto = x => { const e = etatOuverture(x); return `<a class="ligne-r" href="#/resto/${x.id}" data-garder><span class="cr-img mini ${estBoutique(x) ? 't-com' : 't-food'}">${x.photo ? `<img src="${esc(photo(x.photo))}" alt="" loading="lazy">` : `<span aria-hidden="true">${CUISINES[x.cuisine]?.[0] || '🍽️'}</span>`}</span>
     <span><b>${esc(x.nom)}</b><small class="${e.ouvert ? 'ok' : ''}">${esc(etatTexte(x, e))}</small></span><small class="muted">${esc(x.commune)}</small></a>`; };
   const lignePlat = p => `<a class="ligne-r" href="#/resto/${p.restaurant_id}?plat=${p.id}" data-garder><span class="cr-img mini t-food">${p.photo ? `<img src="${esc(photo(p.photo))}" alt="" loading="lazy">` : `<span aria-hidden="true">🍽️</span>`}</span>
-    <span><b>${esc(p.nom)}</b><small>${esc(p.restaurant_nom || '')}</small></span><b class="prix">${eur(p.prix)}</b></a>`;
+    <span><b>${esc(p.nom)}</b><small>${CATALOGUE && p.restaurant_nom ? 'Préparé par ' : ''}${esc(p.restaurant_nom || '')}</small></span><b class="prix">${eur(p.prix)}</b></a>`;
   const section = (t, h) => h ? `<section class="res-s" aria-label="${t}"><h2>${t}</h2>${h}</section>` : '';
   const accueilRecherche = () => {
     const rec = lireRecentes();
     zone.innerHTML = `${rec.length ? section('Recherches récentes', `<div class="puces">${rec.map(x => `<button type="button" data-essai="${esc(x)}">${ICO.horloge}${esc(x)}</button>`).join('')}</div>`) : ''}
-      ${section('Raccourcis', `<div class="liste-g">${[['#/manger', ICO.manger, 'Commander à manger', 'Restaurants livrés ou à emporter'], ...BOUTIQUES ? [['#/commerce', ICO.commerce, 'Commerces', 'Boissons, épicerie, dépannage']] : [],
+      ${section('Raccourcis', `<div class="liste-g">${[['#/manger', ICO.manger, CATALOGUE ? 'Le catalogue Woolib' : 'Commander à manger', CATALOGUE ? 'Repas, boissons, desserts : livrés ou à emporter' : 'Restaurants livrés ou à emporter'], ...BOUTIQUES && !CATALOGUE ? [['#/commerce', ICO.commerce, 'Commerces', 'Boissons, épicerie, dépannage']] : [],
         ['#/bouger', ICO.bouger, 'Se déplacer', 'Taxi et VTC vérifiés'], ...universOuvert('express', terr) ? [['#/express', ICO.colis, 'Envoyer un colis', 'Un livreur vérifié']] : []].map(lien).join('')}</div>`)}
-      <p class="muted essais">Essayez : ${['pizza', 'épicerie', 'envoyer un colis', 'aller au Lamentin'].map(x => `<button type="button" class="lien" data-essai="${x}">${x}</button>`).join(' · ')}</p>`;
+      <p class="muted essais">Essayez : ${['pizza', CATALOGUE ? 'jus' : 'épicerie', 'envoyer un colis', 'aller au Lamentin'].map(x => `<button type="button" class="lien" data-essai="${x}">${x}</button>`).join(' · ')}</p>`;
     $('#annonce').textContent = '';
   };
   let tour = 0;
@@ -104,14 +104,14 @@ APP.pages.recherche = async () => {
     zone.innerHTML = section('Actions', actions.length ? `<div class="actions-r">${actions.map(lien).join('')}</div>` : '') + '<div class="chargement" aria-hidden="true"></div>';
     const r = t.length >= 2 ? await chercherEnBase(t, terr) : { restaurants: [], plats: [] };
     if (n !== tour || !$('#resultats')) return;   // une frappe plus récente a pris la main
-    const restos = (r.restaurants || []).filter(x => !estBoutique(x)), coms = (r.restaurants || []).filter(estBoutique), plats = (r.plats || []).filter(p => p.genre !== 'boutique');
+    const restos = CATALOGUE ? [] : (r.restaurants || []).filter(x => !estBoutique(x)), coms = CATALOGUE ? [] : (r.restaurants || []).filter(estBoutique), plats = (r.plats || []).filter(p => CATALOGUE || p.genre !== 'boutique');   // catalogue unique : des articles, jamais des établissements
     const rien = !actions.length && !restos.length && !coms.length && !plats.length;
-    zone.innerHTML = rien ? `<div class="vide-etat"><span class="ico">${ICO.recherche}</span><h3>Aucun résultat pour « ${esc(t)} »</h3><p class="muted">Essayez « pizza », « épicerie » ou « aller à… ».</p></div>`
+    zone.innerHTML = rien ? `<div class="vide-etat"><span class="ico">${ICO.recherche}</span><h3>Aucun résultat pour « ${esc(t)} »</h3><p class="muted">Essayez « pizza », « jus » ou « aller à… ».</p></div>`
       : section('Actions', actions.length ? `<div class="actions-r">${actions.map(lien).join('')}</div>` : '')
         + section(`Restaurants${restos.length ? ' (' + restos.length + ')' : ''}`, restos.length ? `<div class="liste-g">${restos.slice(0, 8).map(ligneResto).join('')}</div>` : '')
-        + section('Plats', plats.length ? `<div class="liste-g">${plats.slice(0, 8).map(lignePlat).join('')}</div>` : '')
+        + section(CATALOGUE ? 'Dans le catalogue' : 'Plats', plats.length ? `<div class="liste-g">${plats.slice(0, 8).map(lignePlat).join('')}</div>` : '')
         + section('Commerces', coms.length ? `<div class="liste-g">${coms.slice(0, 6).map(ligneResto).join('')}</div>` : '')
-        + (restos.length || plats.length ? `<p><a class="btn btn-sec" href="#/manger?q=${encodeURIComponent(t)}" data-garder>Voir tous les restaurants pour « ${esc(t)} »</a></p>` : '');
+        + (restos.length || plats.length ? `<p><a class="btn btn-sec" href="#/manger?q=${encodeURIComponent(t)}" data-garder>${CATALOGUE ? 'Voir dans le catalogue' : 'Voir tous les restaurants pour'} « ${esc(t)} »</a></p>` : '');
     $('#annonce').textContent = rien ? 'Aucun résultat' : [actions.length && `${actions.length} action${actions.length > 1 ? 's' : ''}`, restos.length && `${restos.length} restaurant${restos.length > 1 ? 's' : ''}`,
       plats.length && `${plats.length} plat${plats.length > 1 ? 's' : ''}`, coms.length && `${coms.length} commerce${coms.length > 1 ? 's' : ''}`].filter(Boolean).join(', ');
   };
