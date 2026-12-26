@@ -14,18 +14,40 @@ const courtAdr = a => String(a || '').split(',').slice(0, 2).join(',').trim();
 const VEDETTES = ['manger', 'course'];
 function tuilesHtml(fixe) {
   const terr = territoireActif(), tous = SERVICES_WL.map(s => [s, etatService(s, terr)]).filter(([, e]) => e !== 'absent');
-  const ouverts = tous.filter(([, e]) => e === 'ouvert'), vedettes = ouverts.filter(([s]) => VEDETTES.includes(s[0])), livrer = ouverts.some(([s]) => s[0] === 'colis'), autres = ouverts.filter(([s]) => !VEDETTES.includes(s[0]) && s[0] !== 'colis'), bientot = tous.filter(([, e]) => e !== 'ouvert');
+  const ouverts = tous.filter(([, e]) => e === 'ouvert'), vedettes = ouverts.filter(([s]) => VEDETTES.includes(s[0])), livrer = ouverts.some(([s]) => s[0] === 'colis'), autres = ouverts.filter(([s]) => !VEDETTES.includes(s[0]) && s[0] !== 'colis');
   const fond = k => k === 'manger' ? '<img class="ac-v-img" src="img/food/bokit.webp" alt="" width="640" height="480" decoding="async" fetchpriority="high">' : '<span class="ac-v-route" aria-hidden="true"></span>';
   let i = 0;
   // 23/12 : « Livrer » montre d'un coup tout ce qui se transporte ; les services sur devis n'apparaissent que si transport.sql est installé
-  const rac = [['#/express', 'colis', 'Colis'], ['#/express?mode=achat', 'sac', 'Achat en magasin'], ...TRANSPORT ? [['#/transport/nouveau?type=meuble', 'canape', 'Meuble'], ['#/transport/nouveau?type=demenagement', 'camion', 'Déménager']] : []];
-  const carteLivrer = () => `<div class="ac-livrer-c"><a class="ac-livrer-h" href="#/livrer" data-tuile="colis"><span class="tp-i" aria-hidden="true">${ICO.colis}</span><span class="tp-t"><b>Livrer</b><small>${TRANSPORT ? 'D’une enveloppe à toute une maison' : 'Colis et achats, livrés près de chez vous'}</small></span>${ICO.droite}</a>
-    <div class="ac-livrer-l${rac.length < 4 ? ' trois' : ''}">${rac.map(([h, ic, t]) => `<a href="${h}">${ICO[ic]}<span>${t}</span></a>`).join('')}</div></div>`;
+  const rac = [['#/express', 'colis', 'Un colis'], ['#/express?mode=achat', 'sac', 'Un achat en magasin'], ...TRANSPORT ? [['#/transport/nouveau?type=meuble', 'canape', 'Un meuble'], ['#/transport/nouveau?type=demenagement', 'camion', 'Déménager']] : [],
+    ...TRANSPORT >= 2 ? [['#/transport/nouveau?type=vehicule', 'taxi', 'Un véhicule'], ['#/transport/nouveau?type=amenagement', 'outils', 'Monter un meuble']] : []];
+  const carteLivrer = () => `<div class="ac-livrer-c"><a class="ac-livrer-h" href="#/livrer" data-tuile="colis"><span class="tp-i" aria-hidden="true">${ICO.colis}</span><span class="tp-t"><b>Transporter</b><small>${TRANSPORT ? 'D’une clé oubliée à toute une maison' : 'Colis et achats, livrés près de chez vous'}</small></span>${ICO.droite}</a>
+    <div class="ac-livrer-l${rac.length < 4 ? ' trois' : rac.length === 6 ? ' six' : ''}">${rac.map(([h, ic, t]) => `<a href="${h}">${ICO[ic]}<span>${t}</span></a>`).join('')}</div></div>`;
   return (vedettes.length ? `<div class="ac-vedettes${vedettes.length === 1 ? ' ac-seule' : ''}">${vedettes.map(([s]) => `<a class="ac-tuile ac-vedette ac-${s[0]}${fixe ? ' ac-fixe' : ''}" style="--i:${i++}" href="${s[6]}" data-tuile="${s[0]}">${fond(s[0])}
       <span class="ac-ti" aria-hidden="true">${icoService(s[3])}</span><span class="ac-tt"><b>${s[4]}</b><small>${s[5]}</small></span><span class="ac-fl" aria-hidden="true">${ICO.droite}</span></a>`).join('')}</div>` : '') + (livrer ? carteLivrer() : '')
     + (autres.length ? `<div class="ac-tuiles-m">${autres.map(([s]) => `<a class="ac-tuile ac-${s[0]}${fixe ? ' ac-fixe' : ''}" style="--i:${i++}" href="${s[6]}" data-tuile="${s[0]}">
-      <span class="ac-ti" aria-hidden="true">${icoService(s[3])}</span><span class="ac-tt"><b>${s[4]}</b><small>${s[5]}</small></span><span class="ac-fl" aria-hidden="true">${ICO.droite}</span></a>`).join('')}</div>` : '')
-    + (bientot.length ? `<div class="ac-bt"><h2>Bientôt sur Woolib</h2><div class="ac-bt-l">${bientot.map(([s, e]) => `<a class="ac-bt-p" href="${e === 'eteint' ? '#/bientot/' + s[7] : s[6]}" data-tuile="${s[0]}">${icoService(s[3])}<span>${s[4]}</span></a>`).join('')}</div></div>` : '');
+      <span class="ac-ti" aria-hidden="true">${icoService(s[3])}</span><span class="ac-tt"><b>${s[4]}</b><small>${s[5]}</small></span><span class="ac-fl" aria-hidden="true">${ICO.droite}</span></a>`).join('')}</div>` : '');
+}
+// 25/12 : « Bientôt » n'est plus au milieu des services ouverts, mais en bas de page
+const bientotHtml = () => { const terr = territoireActif(), bientot = SERVICES_WL.map(s => [s, etatService(s, terr)]).filter(([, e]) => e !== 'absent' && e !== 'ouvert');
+  return (bientot.length ? `<div class="ac-bt"><h2>Bientôt sur Woolib</h2><div class="ac-bt-l">${bientot.map(([s, e]) => `<a class="ac-bt-p" href="${e === 'eteint' ? '#/bientot/' + s[7] : s[6]}" data-tuile="${s[0]}">${icoService(s[3])}<span>${s[4]}</span></a>`).join('')}</div></div>` : ''); };
+// 25/12 (retours d'utilisateurs : « utile, mais on ne comprend pas tout ») : des situations de tous les jours, chacune ouvre le bon écran. Une situation dont le service est fermé n'apparaît pas.
+function situationsHtml() {
+  const terr = territoireActif(), ouvert = k => { const s = SERVICES_WL.find(x => x[0] === k); return s && etatService(s, terr) === 'ouvert'; }, col = ouvert('colis');
+  const l = [[ouvert('manger'), '#/manger', 'manger', 'J’ai faim et je ne veux pas sortir.', 'Un repas livré'], [ouvert('course'), '#/bouger', 'taxi', 'Je dois aller quelque part sans voiture.', 'Un taxi ou un VTC'],
+    [col, '#/express', 'colis', 'J’ai oublié mes clés chez quelqu’un.', 'Un livreur va les chercher'], [col && TRANSPORT >= 1, '#/transport/nouveau?type=meuble', 'canape', 'J’ai acheté un canapé, il ne rentre pas dans ma voiture.', 'Un transporteur'],
+    [col && TRANSPORT >= 2, '#/transport/nouveau?type=vehicule', 'camion', 'Ma voiture est en panne, elle doit aller au garage.', 'Un plateau'], [col && TRANSPORT >= 2, '#/transport/nouveau?type=amenagement', 'outils', 'Je n’arrive pas à monter mon armoire.', 'Un monteur']].filter(x => x[0]);
+  return l.length < 2 ? '' : `<h2 id="acSitT">C’est votre cas ?</h2><div class="ac-sit-l">${l.map(([, h, i, t, s]) => `<a href="${h}"><span class="ac-sit-i" aria-hidden="true">${ICO[i]}</span><span><b>« ${t} »</b><small>${s}</small></span>${ICO.droite}</a>`).join('')}</div>`;
+}
+// l'autre public : ceux qui proposent leurs services. Chaque métier dit ce qu'il apporte ; le détail (commission, papiers) est sur l'écran d'inscription.
+function metiersHtml() {
+  const tous = PROFILS().slice(1).filter(x => x[3].startsWith('#')), tr = tous.find(x => x[3] === '#/transporteur'), ordre = ['#/chauffeur?livreur=1', '#/chauffeur', '#/pro/resto/nouveau', '#/pro/boutique/nouveau'];
+  const l = [...tr ? [[ICO.camion, 'Je transporte ou je déménage', 'Meubles, matériel, déménagements : vous répondez par un devis.', '#/transporteur?service=demenagement', tr[4]],
+    ...TRANSPORT >= 2 ? [[ICO.outils, 'Je monte et j’installe', 'Meubles, cuisines, TV au mur. Pas besoin de licence de transport.', '#/transporteur?service=amenagement', tr[4]], [ICO.taxi, 'Je déplace des véhicules', 'Sur plateau, ou comme convoyeur au volant.', '#/transporteur?service=vehicule', tr[4]]] : []] : [],
+    ...tous.filter(x => x !== tr).sort((a, b) => ordre.indexOf(a[3]) - ordre.indexOf(b[3]))];
+  return `<p class="ac-m-intro">L’inscription est gratuite, le client vous paie directement, et Woolib prend une commission seulement sur ce qui est fait.</p>${cartesProfils(l)}
+    <section class="ac-bloc ac-com"><h2>Comment ça marche pour vous</h2><ol><li><b>Vous vous inscrivez</b><span>Votre activité, votre SIRET, votre zone. Cinq minutes.</span></li><li><b>Nous vérifions</b><span>Vous recevez une notification dès que votre compte est ouvert.</span></li>
+      <li><b>Les demandes arrivent sur votre téléphone</b><span>Vous acceptez celles qui vous conviennent, vous êtes payé par le client.</span></li></ol></section>
+    <p class="ac-m-plus"><a href="#/pros">Voir tous les métiers et les commissions</a></p>`;
 }
 
 // feuille « Livrer à » : mes adresses enregistrées, ma position, le territoire
@@ -102,28 +124,33 @@ async function blocEncore(dep) {
 }
 
 APP.pages[''] = async () => {
-  const terr = territoireActif(), prenom = profil?.prenom, signature = tuilesHtml(false);   // signature : si le registre change les tuiles (Bientôt, boutiques), elles sont redessinées sans rejouer l'animation
+  const terr = territoireActif(), prenom = profil?.prenom, pro = param().pour === 'pro', signature = tuilesHtml(false);   // signature : si le registre change les tuiles (Bientôt, boutiques), elles sont redessinées sans rejouer l'animation
   vue(`<div class="wrap ac"><h1 class="sr-seul">Accueil</h1>
     <header class="ac-haut"><button type="button" class="ac-livrer" id="acLivrer" data-livrer aria-haspopup="dialog" aria-label="Livrer à, changer l’adresse ou le territoire"><span class="ac-pin" aria-hidden="true">${ICO.pin}</span>
         <span class="ac-livrer-t"><small>Livrer à</small><b>${esc(terr)}</b></span><span class="ac-bas" aria-hidden="true">${ICO.bas}</span></button>
       ${moi ? `<a class="ac-cloche" href="#/activite" aria-label="Activité : mes commandes, trajets et colis">${ICO.activite}</a><a class="ac-cloche" href="#/notifs" aria-label="${nbNotifs ? `Notifications, ${nbNotifs} nouvelle${nbNotifs > 1 ? 's' : ''}` : 'Notifications'}">${ICO.cloche}${nbNotifs ? `<span class="badge">${nbNotifs}</span>` : ''}</a>`
         : '<a class="btn btn-s btn-sec ac-connexion" href="#/connexion">Connexion</a>'}</header>
-    <p class="ac-bonjour"><b>${prenom ? 'Bonjour ' + esc(prenom) : 'Bienvenue sur Woolib'}</b><span>${moi ? 'Que voulez-vous faire aujourd’hui ?' : 'Commander à manger, réserver un trajet, faire livrer : tout au même endroit.'}</span></p>
-    <a class="ac-rch" href="#/recherche" aria-label="Rechercher : un plat, une boutique, un trajet">${ICO.recherche}<span>Un plat, une boutique, un trajet…</span></a>
+    <p class="ac-bonjour" id="acQuestion"><b>${pro ? 'Quel est votre métier' : prenom ? `Bonjour ${esc(prenom)}, de quoi avez-vous besoin` : 'De quoi avez-vous besoin'} ?</b><span ${pro ? 'hidden' : ''}>Manger, se déplacer ou faire transporter : des personnes vérifiées, près de chez vous.</span></p>
+    <div class="seg ac-pour" role="group" aria-label="Vous êtes ici pour"><button type="button" data-pour="client" aria-pressed="${!pro}">J’ai besoin d’un service</button><button type="button" data-pour="pro" aria-pressed="${pro}">Je propose mes services</button></div>
+    <div id="acPro" ${pro ? '' : 'hidden'}>${pro ? metiersHtml() : ''}</div>
+    <div id="acClient" ${pro ? 'hidden' : ''}>
+    <a class="ac-rch" href="#/recherche" aria-label="Rechercher : un plat, un trajet, un objet à transporter">${ICO.recherche}<span>Pizza, taxi, canapé, colis…</span></a>
     <div id="enCours"></div>
     <nav class="ac-tuiles" id="acTuiles" aria-label="Les services Woolib">${signature}</nav>
-    <div class="ac-duo"><div id="acAmis"></div><div id="acProche"></div></div>
-    <section class="ac-bloc" id="acUne" aria-busy="true" aria-label="À la une"><span class="sq ac-sq-t"></span><span class="sq ac-sq-une"></span></section>
-    ${moi ? '<section class="ac-bloc" id="acEncore" aria-busy="true" aria-label="Commander à nouveau"><span class="sq ac-sq-t"></span><span class="sq ac-sq-l"></span></section>' : ''}
+    <section class="ac-bloc ac-sit" id="acSit" aria-labelledby="acSitT">${situationsHtml()}</section>
     ${moi ? '' : `<section class="ac-bloc ac-com" aria-labelledby="acComT"><h2 id="acComT">Comment ça marche</h2><ol>
       <li><b>Choisissez</b><span>Un plat, un trajet ou une livraison, près de chez vous.</span></li>
       <li><b>Voyez le prix avant de valider</b><span>Le montant s’affiche avant que vous confirmiez.</span></li>
       <li><b>Suivez jusqu’au bout</b><span>L’avancement s’affiche en direct. Les restaurants, chauffeurs et livreurs sont vérifiés avant d’être acceptés.</span></li></ol></section>`}
-    <section class="ac-pro ac-bloc" aria-labelledby="acProT"><h2 id="acProT">Travaillez avec Woolib</h2><p>Restaurant, commerce, chauffeur, livreur${TRANSPORT ? ', transporteur' : ''} : l’inscription est gratuite.</p><a class="btn btn-sec" href="#/pros">Devenir partenaire</a></section>
+    <section class="ac-bloc" id="acUne" aria-busy="true" aria-label="À la une"><span class="sq ac-sq-t"></span><span class="sq ac-sq-une"></span></section>
+    ${moi ? '<section class="ac-bloc" id="acEncore" aria-busy="true" aria-label="Commander à nouveau"><span class="sq ac-sq-t"></span><span class="sq ac-sq-l"></span></section>' : ''}
+    <div class="ac-duo ac-bloc"><div id="acAmis"></div><div id="acProche"></div></div>
+    <div id="acBientot">${bientotHtml()}</div></div>
     <div class="ac-bloc">${blocInstallation()}</div></div>`);
   majLivrer();
   $('#app').onclick = e => {
     if (e.target.closest('[data-livrer]')) return feuilleLivrer();
+    const po = e.target.closest('[data-pour]'); if (po) { const x = po.dataset.pour === 'pro'; document.querySelectorAll('.ac-pour button').forEach(b => b.setAttribute('aria-pressed', String(b === po))); if (x) $('#acPro').innerHTML = metiersHtml(); $('#acQuestion b').textContent = x ? 'Quel est votre métier ?' : 'De quoi avez-vous besoin ?'; $('#acQuestion span').hidden = x; $('#acPro').hidden = !x; $('#acClient').hidden = x; history.replaceState(null, '', x ? '#/?pour=pro' : '#/'); return; }
     const p = e.target.closest('[data-point]'); if (p) { const s = $('#acPiste')?.children[+p.dataset.point]; s?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', inline: 'start', block: 'nearest' }); return; }
     if (e.target.closest('[data-proche]')) { try { sessionStorage.setItem('wl-pour-proche', '1'); } catch (x) { /* stockage indisponible */ } terrPrefere('Martinique'); return; }   // le lien #/manger s'ouvre ensuite : « C'est pour un proche » est pré-coché (food.js)
     const b = e.target.closest('[data-encore]'); if (b) chargerScript(MOD_FOOD).then(() => recommander(b.dataset.encore, b.dataset.resto)).catch(err => toast(erreur(err), true));
@@ -133,6 +160,7 @@ APP.pages[''] = async () => {
   dep.catch(() => { $('#acUne')?.remove(); $('#acEncore')?.remove(); });
   chargerRegistre().then(() => {
     const z = $('#acTuiles'); if (z && tuilesHtml(false) !== signature) z.innerHTML = tuilesHtml(true);
+    const si = $('#acSit'), bi = $('#acBientot'), pr = $('#acPro'); if (si) { const h = situationsHtml(); if (h) si.innerHTML = h; else si.remove(); } if (bi) bi.innerHTML = bientotHtml(); if (pr && !pr.hidden) pr.innerHTML = metiersHtml();
     // 22/12 : « Amis » (cachée tant que amis.sql n'est pas installé)
     const az = $('#acAmis'); if (az && AMIS) az.innerHTML = `<a class="ac-proche ac-amis" href="#/amis"><span class="ac-proche-i" aria-hidden="true">${ICO.gens}</span><span class="ac-proche-t"><b>Vos amis sur la carte</b><small>Voyez où ils sont et parlez-leur comme avec un talkie-walkie.</small></span><span class="ac-proche-f" aria-hidden="true">${ICO.droite}</span></a>`;
     // 04/12 : carte discrète « Pour un proche » (cachée tant que proche.sql n'est pas installé, et si Manger est fermé)

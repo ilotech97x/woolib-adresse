@@ -16,7 +16,7 @@ const UNIVERS = [
 const universDe = h => UNIVERS.find(([, r]) => r.test(h));
 // registre lu dans la base (statut, ouverture par territoire) ; repli si la base ne répond pas.
 // BASE_V2 : la base a reçu univers.sql, move.sql et food.sql à jour (sinon les fonctions qui en dépendent restent masquées)
-let REGISTRE = null, BASE_V2 = false, BOUTIQUES = false, PROD_V1 = false, PAY2 = false, MAISON24 = false, PROCHE = false, AMIS = false, TRANSPORT = false;   // PROD_V1 : production.sql installé (paiements, conditions acceptées, espace livreur, carte live) ; PAY2 : paiement2.sql (carte réservée puis débitée à l'acceptation) ; MAISON24 : maison_h24.sql (plats maison 24 h/24)
+let REGISTRE = null, BASE_V2 = false, BOUTIQUES = false, PROD_V1 = false, PAY2 = false, MAISON24 = false, PROCHE = false, AMIS = false, TRANSPORT = 0;   // PROD_V1 : production.sql installé (paiements, conditions acceptées, espace livreur, carte live) ; PAY2 : paiement2.sql (carte réservée puis débitée à l'acceptation) ; MAISON24 : maison_h24.sql (plats maison 24 h/24)
 // minuteries partagées entre les univers, déclarées ici pour rester accessibles avant le chargement différé de food.js et move.js (quitter() les arrête)
 let suivi = null, minuterie = null, suiviGps = null;
 // LANC : mode lancement (lancement.sql, woulib_lancement()) : { maison, restaurants, courses, commerce, colis, mobility, maison_id }.
@@ -36,7 +36,7 @@ async function chargerRegistre() {
     // les trois requêtes partent ensemble (pas de chaîne au démarrage) ; la dernière dit si boutique.sql est installé
     const [u, t, bq, pv, lanc, p2, m24, pr, am, tr] = await Promise.all([q(sb.from('univers').select('*').order('ordre')), q(sb.from('univers_territoires').select('univers, territoire, actif, parametres')),
       q(sb.from('restaurants').select('genre').limit(1)).then(() => true, () => false), q(sb.rpc('woulib_production_version')).then(() => true, () => false),
-      q(sb.rpc('woulib_lancement')).then(r => r || null, () => null), q(sb.rpc('woulib_paiement2_version')).then(() => true, () => false), q(sb.rpc('woulib_maison_h24_version')).then(() => true, () => false), q(sb.rpc('woulib_proche_version')).then(v => Number(v) >= 1, () => false), q(sb.rpc('amis_version')).then(v => Number(v) >= 1, () => false), q(sb.rpc('transport_version')).then(v => Number(v) >= 1, () => false)]);
+      q(sb.rpc('woulib_lancement')).then(r => r || null, () => null), q(sb.rpc('woulib_paiement2_version')).then(() => true, () => false), q(sb.rpc('woulib_maison_h24_version')).then(() => true, () => false), q(sb.rpc('woulib_proche_version')).then(v => Number(v) >= 1, () => false), q(sb.rpc('amis_version')).then(v => Number(v) >= 1, () => false), q(sb.rpc('transport_version')).then(v => Number(v) || 0, () => 0)]);
     const avant = JSON.stringify(LANC); LANC = lanc; try { localStorage.setItem('wl-lanc', JSON.stringify(lanc)); } catch (e) { /* stockage plein ou bloqué */ }
     if (avant !== JSON.stringify(lanc) && typeof nav === 'function') nav();   // la barre du bas suit le réglage
     REGISTRE = u.filter(x => x.statut !== 'masque').map(x => ({ ...x, fermes: t.filter(y => y.univers === x.code && !y.actif).map(y => y.territoire),
@@ -66,6 +66,7 @@ const ICO = Object.fromEntries(Object.entries({
   cloche: 'M6 16V11a6 6 0 1 1 12 0v5l2 2H4zM10 21h4', retour: 'M15 6l-6 6 6 6', droite: 'M9 6l6 6-6 6', bas: 'M6 9l6 6 6-6', croix: 'M6 6l12 12M18 6L6 18', plus: 'M12 5v14M5 12h14',
   recherche: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4', commerce: 'M4 9h16l-1-5H5zM5 9v11h14V9M9 20v-6h6v6', colis: 'M3 7l9-4 9 4-9 4zM3 7v10l9 4 9-4V7M12 11v10',
   camion: 'M2 6h12v11H2zM14 10h4l4 4v3h-8M6.500 20a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM17.500 20a2 2 0 1 0 0-4 2 2 0 0 0 0 4z', canape: 'M5 11V8a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v3M3 11a2 2 0 0 1 4 0v2h10v-2a2 2 0 0 1 4 0v6H3zM6 17v2M18 17v2',
+  outils: 'M14.700 6.300a4 4 0 0 0-5.400 5.400L3 18l3 3 6.300-6.300a4 4 0 0 0 5.400-5.400l-2.700 2.700-2.500-.500-.500-2.500z',
   sac: 'M5 8h14l1 13H4zM9 11V6a3 3 0 0 1 6 0v5', materiel: 'M3 20h18M5 20v-6h6v6M13 20v-6h6v6M9 14V8h6v6',
   horloge: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2', pin: 'M12 21s-7-6-7-11a7 7 0 1 1 14 0c0 5-7 11-7 11zM12 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4z',
   coeur: 'M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.5-7 10-7 10z', carte: 'M3 6h18v12H3zM3 10h18', bouclier: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM9 12l2 2 4-4',
@@ -90,8 +91,8 @@ const territoireActif = () => { const t = terrPrefere() || profil?.territoire ||
 // « Course » (taxi) s'appelle « Se déplacer » et « Courses » (épicerie) « Épicerie » : un mot, un seul sens.
 const SERVICES_WL = [
   ['manger', ['maison', 'restaurants'], 'food', 'manger', 'Manger', 'Repas livrés ou à emporter', '#/manger', 'restaurants', false],
-  ['course', ['mobility'], 'move', 'taxi', 'Se déplacer', 'VTC · Taxi', '#/bouger', 'mobility', false],
-  ['colis', ['colis'], 'express', 'colis', 'Livrer', 'Colis, achats, gros objets', '#/livrer', 'colis', false],
+  ['course', ['mobility'], 'move', 'taxi', 'Se déplacer', 'Un taxi ou un VTC', '#/bouger', 'mobility', false],
+  ['colis', ['colis'], 'express', 'colis', 'Transporter', 'Colis, meubles, déménagement', '#/livrer', 'colis', false],
   ['courses', ['courses'], 'food', 'panier', 'Épicerie', 'Produits du quotidien', '#/manger?rub=courses', 'courses', true],
   ['commerce', ['commerce'], 'food', 'commerce', 'Commerce', 'Les boutiques du coin', '#/commerce', 'commerce', true]
 ];
@@ -114,7 +115,7 @@ function ongletWoolib(h) {
   return '#/';
 }
 // fichiers chargés à la première ouverture (différés) : chaque univers charge d'abord ses dépendances communes (lancement, production, preuves), puis son code, dans l'ordre.
-const DF_LAN = 'lancement.js?v=3', DF_PROD = 'production.js?v=8', DF_PREU = 'preuves.js?v=2', DF_FOOD = 'food.js?v=31', DF_MOVE = 'move.js?v=31', DF_EXPRESS = 'express.js?v=22', DF_TRANSPORT = 'transport.js?v=1', DF_AMIS = 'amis.js?v=1';
+const DF_LAN = 'lancement.js?v=3', DF_PROD = 'production.js?v=8', DF_PREU = 'preuves.js?v=2', DF_FOOD = 'food.js?v=31', DF_MOVE = 'move.js?v=32', DF_EXPRESS = 'express.js?v=22', DF_TRANSPORT = 'transport.js?v=2', DF_AMIS = 'amis.js?v=1';
 // statuts d'une boutique : ici car Food, l'espace pro ET l'espace chauffeur les affichent (22/12 : « ST_RESTO is not defined » sur #/chauffeur)
 const ST_RESTO = { brouillon: ['gris', 'Brouillon'], en_attente: ['att', 'En validation'], publie: ['ok', 'En ligne'], refuse: ['ko', 'Refusé'], pause: ['gris', 'En pause'] };
 const MOD_FOOD = [DF_LAN, DF_PROD, DF_PREU, DF_FOOD];
@@ -125,7 +126,7 @@ const APP = {
   nom: 'Woolib', titre: 'Woolib — repas livrés, VTC, taxis et GPS', accueilConnecte: '#/', apresInscription: '#/bienvenue', pourTel: 'que le restaurant, le chauffeur ou le livreur puisse vous joindre',
   menu: () => [],
   // cinq onglets (22/12) : les trois services au centre, sous le pouce. Un module éteint (mode lancement) garde son onglet : sa page dit « Bientôt ».
-  menuBas: () => [['#/', ICO.accueil, 'Accueil'], ['#/manger', ICO.manger, 'Manger'], ['#/bouger', ICO.taxi, 'Se déplacer'], ['#/livrer', ICO.colis, 'Livrer'], [moi ? '#/compte' : '#/connexion', ICO.compte, 'Compte']],
+  menuBas: () => [['#/', ICO.accueil, 'Accueil'], ['#/manger', ICO.manger, 'Manger'], ['#/bouger', ICO.taxi, 'Se déplacer'], ['#/livrer', ICO.colis, 'Transporter'], [moi ? '#/compte' : '#/connexion', ICO.compte, 'Compte']],
   ongletDe: h => ongletWoolib(h),
   racines: ['#/commerce'],   // en plus des onglets : page sans flèche de retour
   // 03/12 : panier visible partout (hors fiche restaurant, paiement, suivi, connexion et Manger qui a déjà sa barre) : un toucher ramène au panier. Le prix n'est jamais calculé ici : seul le nombre d'articles s'affiche.
@@ -159,7 +160,7 @@ const APP = {
     livreur: MOD_MOVE, covoiturage: MOD_MOVE,
     express: MOD_EXPRESS, colis: MOD_EXPRESS, livrer: [...MOD_MOVE, DF_TRANSPORT], transport: [...MOD_MOVE, DF_TRANSPORT], transporteur: [...MOD_MOVE, DF_TRANSPORT],
     bientot: [DF_LAN], lancement: [DF_LAN],
-    pro: [...MOD_FOOD, 'pro.js?v=7'], recherche: [...MOD_FOOD, 'recherche.js?v=4'],
+    pro: [...MOD_FOOD, 'pro.js?v=7'], recherche: [...MOD_FOOD, 'recherche.js?v=5'],
     gps: 'gps.js?v=8', amis: DF_AMIS, telephone: 'telephone.js?v=2', projets: 'projets.js?v=5', projet: 'projets.js?v=5', assistance: 'compte.js?v=9', proche: 'proche.js?v=1'
   },   // chargés à la première ouverture (l'activité, page d'app.js, charge elle-même les trois univers)
   // bouton retour d'une page ouverte directement (lien partagé) : l'accueil de son univers
@@ -263,8 +264,8 @@ const PROFILS = () => [[ICO.accueil, 'Commander et me déplacer', 'Repas, course
   [ICO.manger, 'J’ai un restaurant, un snack, un traiteur', 'Votre carte en ligne, des livreurs sans en embaucher.', '#/pro/resto/nouveau', `Commission ${tauxPro('food')} % sur les repas`],
   ...!BOUTIQUES ? [] : [[ICO.commerce, 'J’ai un commerce : boissons, épicerie, dépannage', 'Votre boutique en ligne : les clients remplissent leur panier, vous livrez ou ils passent prendre.', '#/pro/boutique/nouveau', `Commission ${tauxPro('food', 'commission_commerces_pct')} % sur les ventes`]],
   [ICO.taxi, 'Je suis chauffeur VTC ou taxi', 'Des courses près de chez vous, payées directement par le client.', '#/chauffeur', `Commission ${tauxPro('move')} % sur les courses`],
-  [ICO.colis, 'Je veux livrer (scooter, vélo, voiture)', LANC?.maison ? 'Une commission sur chaque repas livré, plus 100 % des frais de livraison et des pourboires. Statut indépendant.' : 'Les frais de livraison et 100 % des pourboires pour vous.', '#/chauffeur', LANC?.maison ? 'Commission sur les repas livrés, payée chaque semaine' : 'Commission 10 % sur les frais de livraison, 0 % sur les pourboires'],
-  ...TRANSPORT ? [[ICO.camion, 'Je suis transporteur ou déménageur', 'Des demandes près de chez vous, vous fixez votre prix par devis.', '#/transporteur', `Commission ${reglage('express', territoireActif(), 'transport_commission_pct') ?? 10} % sur les transports terminés`]] : [],
+  [ICO.colis, 'Je veux livrer (scooter, vélo, voiture)', LANC?.maison ? 'Une commission sur chaque repas livré, plus 100 % des frais de livraison et des pourboires. Statut indépendant.' : 'Les frais de livraison et 100 % des pourboires pour vous.', '#/chauffeur?livreur=1', LANC?.maison ? 'Commission sur les repas livrés, payée chaque semaine' : 'Commission 10 % sur les frais de livraison, 0 % sur les pourboires'],
+  ...TRANSPORT ? [[ICO.camion, TRANSPORT >= 2 ? 'Transport, déménagement, montage, convoyage' : 'Je suis transporteur ou déménageur', 'Des demandes près de chez vous, vous fixez votre prix par devis.', '#/transporteur', `Commission ${reglage('express', territoireActif(), 'transport_commission_pct') ?? 10} % sur les missions terminées`]] : [],
   [ICO.pro, 'Je propose mes services', 'Ménage, jardin, bricolage, informatique, conciergerie…', 'https://immo.ilo-tech.com/#/compte/partenaire', `Commission ${tauxPro('living')} % sur les prestations`],
   [ICO.maison, 'Je loue un logement', 'Villa, gîte, appartement : vos réservations, vos règles.', 'https://immo.ilo-tech.com/#/compte/logements', `Commission ${tauxPro('living')} % sur les séjours`],
   [ICO.billet, 'J’organise des événements', 'Billets QR code, contrôle à l’entrée, liste des participants.', 'https://ilo-tech.com/pass/#/orga', `Commission ${tauxPro('events')} % sur les billets payants, 0 % sur les gratuits`]];
@@ -360,7 +361,7 @@ APP.pages.activite = async () => {
       st: ST_CMD[c.statut], quand: c.created_at, lien: '#/suivi/' + c.id, actif: ACT_CMD.includes(c.statut), encore: ['livree', 'retiree'].includes(c.statut) ? [c.id, c.restaurant_id] : null }; }),
     ...crs.map(c => ({ type: 'trajets', titre: `${c.depart_txt} → ${c.arrivee_txt}`, sous: `Taxi/VTC · ${jour(c.created_at)} · ${eur(c.prix_estime)}`, st: ST_COURSE[c.statut], quand: c.created_at, lien: '#/course/' + c.id, actif: ACT_CRS.includes(c.statut) })),
     ...cls.map(c => ({ type: 'colis', titre: c.role === 'livreur' ? `Colis à livrer · ${c.depot_txt}` : `Colis pour ${c.depot_nom}`, sous: `Colis · ${jour(c.created_at)} · ${eur(c.prix)}`, st: ST_COLIS[c.statut], quand: c.created_at, lien: '#/colis/' + c.id, actif: ACT_COLIS.includes(c.statut) })),
-    ...trs.map(t => ({ type: 'transports', titre: `${t.depart} → ${t.arrivee}`, sous: `${NOM_TRANSPORT(t.type)} · ${jour(t.created_at)}${t.prix ? ' · ' + eur(t.prix) : t.statut === 'ouverte' ? ` · ${t.nb_devis || 'aucun'} devis` : ''}`, st: ST_TRANSPORT[t.statut], quand: t.created_at, lien: '#/transport/' + t.id, actif: ['ouverte', 'acceptee', 'en_cours'].includes(t.statut) }))]
+    ...trs.map(t => ({ type: 'transports', titre: TRAJET_TRANSPORT(t.type, t.depart, t.arrivee), sous: `${NOM_TRANSPORT(t.type)} · ${jour(t.created_at)}${t.prix ? ' · ' + eur(t.prix) : t.statut === 'ouverte' ? ` · ${t.nb_devis || 'aucun'} devis` : ''}`, st: ST_TRANSPORT[t.statut], quand: t.created_at, lien: '#/transport/' + t.id, actif: ['ouverte', 'acceptee', 'en_cours'].includes(t.statut) }))]
     .filter(x => !f || x.type === f).sort((a, b) => b.quand.localeCompare(a.quand));
   const ico = x => `<span class="ico-t ${TYPES[x.type][1]}">${TYPES[x.type][0]}</span>`;
   const carte = x => `<div class="act-l"><a class="act actif" href="${x.lien}">${ico(x)}<span class="act-t"><b>${esc(x.titre)}</b><small>${esc(x.sous)}</small>${x.st ? tag(x.st) : ''}</span><em class="act-b">Suivre</em></a></div>`;

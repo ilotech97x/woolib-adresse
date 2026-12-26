@@ -152,7 +152,7 @@ APP.pages.bouger = async () => {
     navigator.geolocation.getCurrentPosition(pos => { dernierePos = { lat: pos.coords.latitude, lng: pos.coords.longitude, acc: pos.coords.accuracy || 50 }; precision(dernierePos.acc); moiSurCarte(); choisir('depart', { nom: 'Ma position', lat: dernierePos.lat, lng: dernierePos.lng }); },
       () => { if (g) g.textContent = 'Activer ma position'; toast('Autorisez la localisation ou écrivez l’adresse.', true); }, { enableHighAccuracy: true, timeout: 12000 });
   };
-  const montrerNb = n => { const e = $('#infoChauf'); if (!e) return; e.hidden = n == null; if (n != null) e.textContent = n ? `${n} chauffeur${n > 1 ? 's' : ''} autour de vous` : 'Aucun chauffeur en ligne'; };
+  const montrerNb = n => { const e = $('#infoChauf'); if (!e) return; e.hidden = n == null; if (n != null) e.textContent = n ? `${n} chauffeur${n > 1 ? 's' : ''} autour de vous` : 'Aucun chauffeur en ligne : programmez votre trajet'; };
   const montrerCarte = () => { const z = $('#zoneCarte'); if (z && !z.classList.contains('vue')) { z.classList.add('vue'); setTimeout(() => carte?.invalidateSize(), 60); } };
   const majFav = () => document.querySelectorAll('.favs').forEach(z => {
     z.innerHTML = lieux.map((f, i) => [f, i]).filter(([f]) => !f.terr || f.terr === terr).map(([f, i]) => `<button type="button" data-fav="${i}" data-pour="${z.dataset.pour}">${esc(f.icone)} ${esc(f.titre)}</button>`).join('')

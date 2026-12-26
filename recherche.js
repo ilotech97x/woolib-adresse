@@ -36,7 +36,13 @@ function comprendre(texte, terr) {
     if (universOuvert('move', terr)) ajout(`#/bouger?vers=${encodeURIComponent(commune)}`, ICO.bouger, `Aller ${aCommune(commune)}`, 'Taxi ou VTC, prix estimé', true);
     if (universOuvert('food', terr)) ajout(`#/manger?commune=${encodeURIComponent(commune)}`, ICO.manger, `Manger ${aCommune(commune)}`, 'Restaurants et commerces qui y sont ou y livrent');
   }
-  if (/\b(d[ée]m[ée]nag|meuble|canap[ée]|frigo|matelas|armoire|camion|fourgon|transporteur|palette|mat[ée]riaux|livrer)/.test(t)) ajout('#/livrer', ICO.camion, 'Livrer et transporter', 'Colis, meuble, matériel, déménagement', true);
+  if (/\b(d[ée]m[ée]nag|meuble|canap[ée]|frigo|matelas|armoire|camion|fourgon|transporteur|palette|mat[ée]riaux|livrer)/.test(t)) {
+    const ty = /d[ée]m[ée]nag/.test(t) ? ['demenagement', ICO.camion, 'Déménager', 'Devis gratuits de déménageurs vérifiés'] : /palette|mat[ée]riaux/.test(t) ? ['materiel', ICO.materiel, 'Faire transporter du matériel', 'Devis gratuit'] : /meuble|canap[ée]|frigo|matelas|armoire/.test(t) ? ['meuble', ICO.canape, 'Faire transporter un meuble', 'Devis gratuit'] : null;
+    if (ty && TRANSPORT) ajout('#/transport/nouveau?type=' + ty[0], ty[1], ty[2], ty[3], true); ajout('#/livrer', ICO.camion, 'Tout ce qui se transporte', 'Colis, meuble, matériel, déménagement', !ty);
+  }
+  if (TRANSPORT >= 2 && /\b(monter|montage|monteur|fixer|installer|am[ée]nag|bricol|cuisine a monter|porter|d[ée]monter)/.test(t)) ajout('#/transport/nouveau?type=amenagement', ICO.outils, 'Monter ou installer', 'Meuble, cuisine, TV au mur : devis gratuit', true);
+  if (TRANSPORT >= 2 && /\b(voiture|auto|moto|scooter|bateau|jet ski|remorque|d[ée]panneuse|remorquage|plateau|convoy|convoi|panne|engin)/.test(t)) ajout('#/transport/nouveau?type=vehicule', ICO.taxi, 'Faire déplacer un véhicule', 'Sur plateau ou conduit : devis gratuit', true);
+  if (/\b(devenir|travailler|emploi|gagner|inscription pro|livreur|partenaire)\b/.test(t)) ajout('#/?pour=pro', ICO.pro, 'Proposer mes services', 'Livreur, chauffeur, transporteur, restaurant…');
   if (/\b(colis|paquet|enveloppe|coursier|document)/.test(t) || /^envoyer\b/.test(t)) ajout('#/express', ICO.colis, 'Envoyer un colis', 'Un livreur vérifié le récupère et le remet', true);
   // 03/12 : plus de « covoiturage » ni de « stop » dans la recherche (retirés de l’interface).
   if (/\b(taxi|taxis|vtc|chauffeur|aeroport)\b/.test(t)) ajout('#/bouger', ICO.taxi, 'Taxi ou VTC', 'Chauffeurs professionnels vérifiés, prix estimé', true);

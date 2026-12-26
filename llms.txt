@@ -1,0 +1,25 @@
+# Woolib
+
+> Application web (Martinique, Antilles, Guyane, La Réunion et ailleurs) qui met en relation des particuliers avec des professionnels indépendants vérifiés : restaurants, commerces, VTC, taxis, livreurs, transporteurs et déménageurs. Édité par IloTech. Adresse : https://woolib.ilo-tech.com/
+
+## Ce que l’on peut faire
+- Manger : commander un repas, en livraison ou à emporter.
+- Se déplacer : demander un VTC ou un taxi, maintenant ou à l’avance, avec un prix estimé avant de réserver.
+- Transporter : envoyer un colis (prix calculé avant l’envoi), faire transporter un meuble ou du matériel, déménager (devis de professionnels).
+- S’orienter : GPS avec alertes route partagées.
+
+## À savoir
+- Woolib n’est ni restaurateur, ni transporteur : le client paie directement le professionnel.
+- Publier une demande de transport est gratuit et sans engagement ; le devis accepté ne change plus.
+- L’offre dépend des professionnels inscrits dans chaque commune.
+- L’inscription des professionnels est gratuite ; une commission est affichée avant l’inscription.
+
+## Pages
+- [Déménager en Martinique : demandez vos devis en une fois](https://woolib.ilo-tech.com/demenagement-martinique.html) : Décrivez votre logement, vos étages et votre date : des déménageurs vérifiés peuvent vous envoyer leur devis. Demande gratuite, liste de préparation incluse.
+- [Devenir livreur, chauffeur ou transporteur sur Woolib](https://woolib.ilo-tech.com/devenir-livreur-transporteur.html) : Livreur, chauffeur VTC, taxi, transporteur ou déménageur : les papiers à préparer, comment vous êtes payé et comment vous inscrire gratuitement sur Woolib.
+- [Faire livrer un colis ou des documents en Martinique](https://woolib.ilo-tech.com/livraison-colis-martinique.html) : Des clés oubliées, un document, un petit colis : un livreur indépendant vérifié passe le prendre. Prix calculé avant l’envoi, code de remise, photo à l’arrivée.
+- [Faire transporter un meuble ou un appareil en Martinique](https://woolib.ilo-tech.com/transport-meuble-martinique.html) : Un canapé acheté d’occasion, un frigo, un lit à déplacer ? Publiez votre demande gratuitement et recevez les devis de transporteurs vérifiés, en Martinique.
+- [Réserver un VTC ou un taxi en Martinique](https://woolib.ilo-tech.com/vtc-taxi-martinique.html) : Demandez un trajet maintenant ou programmez-le : prix estimé avant de réserver, chauffeur, véhicule et plaque affichés. Annulation gratuite avant l’arrivée.
+
+## Contact
+- WhatsApp : 0696 48 26 78 · ilotech.contact@gmail.com
